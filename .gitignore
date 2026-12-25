@@ -1,0 +1,21 @@
+node_modules/
+dist/
+target/
+apps/mac/src-tauri/gen/
+.outils/
+captures/
+.DS_Store
+.env*
+
+# Dépôt public : aucune donnée personnelle ni trace réelle.
+*.fit
+*.FIT
+*.gpx
+*.tcx
+*.csv
+*.db
+*.db-wal
+*.db-shm
+*.age
+*.p12
+*.pem
