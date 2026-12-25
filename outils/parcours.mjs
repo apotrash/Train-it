@@ -279,7 +279,19 @@ try {
   await capture("4-seance-allegee");
   await cliquer("Revenir à la séance d'origine");
   await voir("Côtes, 1 h 00");
-  etape("douleur légère : séance allégée, raison visible, retour en arrière");
+  await voir("Tes données n'ont pas encore de sauvegarde");
+  await cliquer("Planning");
+  await cliquer("Changements");
+  await voir("Côtes, 1 h 00 devient Endurance facile, 40 min.");
+  await voir("Annulé par toi");
+  await cliquer("Saison");
+  await voir("environ 9 semaines");
+  await voir("Affûtage");
+  await capture("4-saison");
+  await cliquer("Aujourd'hui");
+  await cliquer("Tes données n'ont pas encore de sauvegarde");
+  await voir("Sauvegarde chiffrée");
+  etape("douleur légère : séance allégée, raison visible, retour en arrière, trace gardée ; saison et points à voir");
 
   const debut = new Date(Date.now() - 3 * 3_600_000);
   const fit = fabriquerFit({

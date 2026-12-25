@@ -19,7 +19,7 @@ import {
   type ValeurCourse,
   versionCourte,
 } from "@train-it/domaine";
-import type { Blocage, OrigineFc } from "@train-it/donnees";
+import type { AjustementPasse, Blocage, Decision, OrigineFc } from "@train-it/donnees";
 
 export const TYPES_SEANCE = NOMS_SEANCE;
 export const SPORTS: Record<Sport, string> = {
@@ -73,6 +73,20 @@ export const MOTIFS: Record<Motif, string> = {
   fc_repos_haute: "fréquence cardiaque de repos au-dessus de ta plage habituelle",
   nuit_courte: "nuit courte",
 };
+export const DECISIONS: Record<Decision, string> = {
+  appliquee: "Changé par Train-it",
+  proposee: "Proposé",
+  acceptee: "Choisi par toi",
+  refusee: "Annulé par toi",
+  defaite: "Retiré par Train-it, car ton état a changé",
+};
+export const texteRaison = (raison: string) =>
+  raison === "creneau_occupe"
+    ? "le travail bloquait le créneau"
+    : raison
+        .split(",")
+        .map((m) => MOTIFS[m as Motif] ?? m)
+        .join(", ");
 export const ORIGINES_FC: Record<OrigineFc, string> = {
   inconnue: "Je ne sais pas",
   effort: "Mesurée pendant un effort maximal",
@@ -234,6 +248,15 @@ export const avisAllegee = (id: string, s: Seance, motifs: Motif[]): Avis => ({
   titre: s.etat === "annulee" ? `Repos : ${s.titre} annulée` : `Séance allégée : ${s.titre}, ${duree(s.duree_s)}`,
   texte: `Raison : ${motifs.map((m) => MOTIFS[m]).join(", ")}. Tu peux revenir en arrière dans Train-it.`,
 });
+/** « Côtes, 1 h 00 devient Endurance facile, 40 min ». Les champs absents n'ont pas changé. */
+export function texteChangement({ avant, apres, seance }: AjustementPasse): string {
+  const dire = (s: Partial<Seance>) => {
+    if (s.etat === "annulee") return "repos";
+    const quand = s.jour && `${dateLongue(s.jour)}${s.debut_utc ? ` à ${heure(s.debut_utc)}` : ""}`;
+    return [s.titre ?? seance.titre, duree(s.duree_s ?? seance.duree_s), quand].filter(Boolean).join(", ");
+  };
+  return `${dire(avant)} devient ${dire(apres)}.`;
+}
 export const REFUS: Record<Extract<Proposition, { possible: false }>["raison"], string> = {
   pause: "Ton plan est en pause. Reprends-le pour recevoir une semaine adaptée.",
   passee: "Cette semaine est passée.",

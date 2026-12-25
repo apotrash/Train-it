@@ -304,6 +304,45 @@ export async function ajustementEnCours(b: Base, seance: string): Promise<Ajuste
   return a ? { ...a, avant: JSON.parse(a.avant), apres: JSON.parse(a.apres) } : null;
 }
 
+export type Decision = "appliquee" | "proposee" | "acceptee" | "refusee" | "defaite";
+export type AjustementPasse = Ajustement & {
+  le: string;
+  decision: Decision;
+  seance: Pick<Seance, "titre" | "jour" | "duree_s" | "debut_utc">;
+  /** Seul le dernier changement d'une séance à venir se défait : un plus ancien rendrait un état déjà remplacé. */
+  annulable: boolean;
+};
+
+/** Ce que l'app a changé et ce que la personne a choisi, du plus récent au plus ancien. */
+export async function ajustementsPasses(b: Base, jour: Jour, limite = 100): Promise<AjustementPasse[]> {
+  type Ligne = Pick<AjustementPasse, "id" | "seance_id" | "raison" | "le" | "decision"> &
+    AjustementPasse["seance"] & { avant: string; apres: string; etat: Seance["etat"]; presente: number };
+  const l = await b.lire<Ligne>(
+    `SELECT a.id, a.seance_id, a.raison, a.cree_le AS le, a.decision, a.avant, a.apres,
+       s.titre, s.jour, s.duree_s, s.debut_utc, s.etat, s.supprime_le IS NULL AS presente
+     FROM ajustements a JOIN seances s ON s.id = a.seance_id
+     WHERE a.supprime_le IS NULL ORDER BY a.cree_le DESC, a.id DESC LIMIT ?`,
+    [limite],
+  );
+  const vues = new Set<string>();
+  return l.map(({ titre, jour: prevu, duree_s, debut_utc, etat, presente, avant, apres, ...a }) => {
+    const derniere = !vues.has(a.seance_id);
+    vues.add(a.seance_id);
+    return {
+      ...a,
+      avant: JSON.parse(avant),
+      apres: JSON.parse(apres),
+      seance: { titre, jour: prevu, duree_s, debut_utc },
+      annulable:
+        derniere &&
+        a.decision === "appliquee" &&
+        presente === 1 &&
+        prevu >= jour &&
+        (etat === "prevue" || etat === "annulee"),
+    };
+  });
+}
+
 /** Allègements décidés aujourd'hui par les règles, et toujours appliqués. */
 export async function allegementsDuJour(
   b: Base,

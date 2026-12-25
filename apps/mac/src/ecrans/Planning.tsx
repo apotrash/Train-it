@@ -26,7 +26,7 @@ import {
   seancesBloquees,
   supprimer,
 } from "@train-it/donnees";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { fuseauActuel, jourActuel, moment } from "../systeme/moment.ts";
 import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
@@ -53,12 +53,15 @@ import {
   Ligne,
   Liste,
   Message,
+  Onglets,
   Page,
   Selon,
   Semaine,
 } from "../ui/index.tsx";
+import { Ajustements } from "./Ajustements.tsx";
 import { Disponibilites, enMinutes } from "./Disponibilites.tsx";
 import { EnPause, MettreEnPause } from "./Pause.tsx";
+import { Saison } from "./Saison.tsx";
 
 const ETATS_SEANCE = { prevue: "", faite: "Faite", manquee: "Manquée", annulee: "Annulée" };
 
@@ -77,7 +80,21 @@ async function planning(semaine: Jour) {
   return { seances, occupes, dispo, niveau: n, blocages, pause: enPause(arrets) };
 }
 
+const VUES = ["Semaine", "Saison", "Changements"] as const;
+
 export function Planning({ jour }: { jour: Jour }) {
+  const [vue, setVue] = useState<(typeof VUES)[number]>("Semaine");
+  const onglets = <Onglets noms={VUES} actuel={vue} choisir={setVue} />;
+  if (vue === "Semaine") return <VueSemaine jour={jour} onglets={onglets} />;
+  return (
+    <Page titre="Planning">
+      {onglets}
+      {vue === "Saison" ? <Saison jour={jour} /> : <Ajustements jour={jour} />}
+    </Page>
+  );
+}
+
+function VueSemaine({ jour, onglets }: { jour: Jour; onglets: ReactNode }) {
   const [semaine, setSemaine] = useState(lundi(jour));
   const [ajout, setAjout] = useState(false);
   const [reglage, setReglage] = useState(false);
@@ -115,6 +132,7 @@ export function Planning({ jour }: { jour: Jour }) {
         </Ligne>
       }
     >
+      {onglets}
       <Ligne>
         <Bouton onClick={() => aller(ajouterJours(semaine, -7))}>Semaine précédente</Bouton>
         <Bouton onClick={() => aller(lundi(jour))}>Cette semaine</Bouton>
