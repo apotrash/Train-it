@@ -4,7 +4,7 @@ import { operationsReglages } from "./actions.ts";
 import type { Base } from "./base.ts";
 import * as lire from "./lectures.ts";
 
-export type OrigineFc = "effort" | "montre" | "formule";
+export type OrigineFc = "inconnue" | "effort" | "montre" | "formule";
 /** Tout est facultatif : `null` veut dire non renseigné. */
 export type Profil = {
   prenom: string | null;

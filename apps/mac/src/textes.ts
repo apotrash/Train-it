@@ -74,6 +74,7 @@ export const MOTIFS: Record<Motif, string> = {
   nuit_courte: "nuit courte",
 };
 export const ORIGINES_FC: Record<OrigineFc, string> = {
+  inconnue: "Je ne sais pas",
   effort: "Mesurée pendant un effort maximal",
   montre: "Estimée par ma montre",
   formule: "Estimée par une formule",
