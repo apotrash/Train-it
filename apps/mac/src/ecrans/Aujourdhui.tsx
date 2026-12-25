@@ -1,19 +1,29 @@
 import { decompte, type Jour, lundi, type Seance } from "@train-it/domaine";
-import { type Ajustement, ajustementEnCours, defaireAjustement, etatActuel, lire } from "@train-it/donnees";
+import {
+  type Ajustement,
+  ajustementEnCours,
+  defaireAjustement,
+  etatActuel,
+  lire,
+  seancesBloquees,
+} from "@train-it/donnees";
 import { useEffect } from "react";
+import { moment } from "../systeme/moment.ts";
 import { base, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
-import { ABSENT, dateLongue, duree, ETATS, km, MOTIFS, PHASES } from "../textes.ts";
+import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES, texteBloc } from "../textes.ts";
 import { Bloc, Bouton, Discret, Liste, Message, Page, Selon } from "../ui/index.tsx";
+import { SeanceBloquee } from "./Planning.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
 
 async function tableau(jour: Jour) {
-  const [seances, etat, ressenti, courses, sorties] = await Promise.all([
+  const [seances, etat, ressenti, courses, sorties, blocages] = await Promise.all([
     lire.seancesEntre(base, jour, jour),
     etatActuel(base, jour),
     lire.ressentiMatin(base, jour),
     lire.courses(base),
     lire.sorties(base, 20),
+    seancesBloquees(base, moment()),
   ]);
   const [ajustements, sansRessenti] = await Promise.all([
     Promise.all(seances.map((s) => ajustementEnCours(base, s.id))),
@@ -25,7 +35,9 @@ async function tableau(jour: Jour) {
     seances: seances.map((s, i) => ({ ...s, ajustement: ajustements[i] ?? null })),
     etat,
     ressenti,
+    depart,
     course: course && { ...course, decompte: decompte(course, depart, jour) },
+    blocages,
     aNoter: sansRessenti.filter((s) => s !== null),
   };
 }
@@ -52,6 +64,9 @@ export function Aujourdhui({ jour, ouvrirSortie }: { jour: Jour; ouvrirSortie: (
               {d.seances.length === 0 && <p>Pas de séance prévue aujourd'hui.</p>}
               <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} ajustement={s.ajustement} />} />
             </Bloc>
+            {d.blocages.map((b) => (
+              <SeanceBloquee key={b.seance.id} b={b} />
+            ))}
             <Bloc titre="Ton état">
               <p>{ETATS[d.etat.couleur]}</p>
               {d.etat.motifs.length > 0 && <p>Raison : {d.etat.motifs.map((m) => MOTIFS[m]).join(", ")}.</p>}
@@ -89,6 +104,7 @@ export function Aujourdhui({ jour, ouvrirSortie }: { jour: Jour; ouvrirSortie: (
                   {d.course.nom} :{" "}
                   {d.course.decompte?.jours === 0 ? "c'est aujourd'hui" : `dans ${d.course.decompte?.jours} jours`}
                   {d.course.decompte?.phase && `, phase ${PHASES[d.course.decompte.phase]}`}
+                  {d.depart > jour && `. Ton plan commence ${dateLongue(d.depart)}`}
                 </p>
               ) : (
                 <p>Aucune course principale. Ajoute-la dans Courses.</p>
@@ -110,7 +126,9 @@ function SeanceDuJour({ s, ajustement }: { s: Seance; ajustement: Ajustement | n
       <p>
         {s.titre}, {duree(s.duree_s)}
         {s.distance_m !== null && `, ${km(s.distance_m)}`}
+        {s.debut_utc && `, à ${heure(s.debut_utc)}`}
       </p>
+      {s.etat === "prevue" && s.blocs.map((b) => <Discret key={b.nom}>{texteBloc(b)}</Discret>)}
       {etat && <p>{etat}</p>}
       {ajustement && s.etat !== "faite" && (
         <>

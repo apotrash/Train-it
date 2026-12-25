@@ -5,6 +5,15 @@ import type { Jour } from "./temps.ts";
 export type TypeSeance = "endurance" | "longue" | "cotes" | "seuil" | "marche" | "descente" | "renforcement";
 export type EtatSeance = "prevue" | "faite" | "manquee" | "annulee";
 
+/** Effort de 1 à 10. Un bloc répété indique `fois` et sa récupération. */
+export type Bloc = {
+  nom: "echauffement" | "effort" | "facile" | "retour" | "renforcement";
+  duree_s: number;
+  effort: [number, number];
+  fois?: number;
+  recup_s?: number;
+};
+
 export type Seance = {
   id: string;
   jour: Jour;
@@ -14,7 +23,10 @@ export type Seance = {
   duree_s: number;
   distance_m: number | null;
   denivele_m: number | null;
+  blocs: Bloc[];
   etat: EtatSeance;
+  /** `calcul` : proposée par Train-it et jamais retouchée. Elle seule peut être remplacée. */
+  origine: "saisie" | "calcul";
 };
 
 export type Sport = "course" | "trail" | "randonnee" | "velo" | "renforcement" | "autre";

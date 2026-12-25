@@ -49,14 +49,14 @@ export function decompte(course: Pick<Course, "jour">, depart: Jour, aujourdhui:
 
 const DURES: readonly TypeSeance[] = ["longue", "cotes", "seuil", "descente"];
 export const estDure = (t: TypeSeance): boolean => DURES.includes(t);
-const A_PIED: readonly Sport[] = ["course", "trail"];
+export const A_PIED: readonly Sport[] = ["course", "trail"];
 
 export type Alerte =
   | { regle: "sortie_trop_longue"; bloque: true; limite_m: number }
   | { regle: "dures_trop_proches"; bloque: true; autre: string }
   | { regle: "hausse_de_la_semaine"; bloque: false; hausse_pct: number };
 
-type Passee = Pick<Sortie, "jour" | "sport" | "distance_m" | "ignoree">;
+export type Passee = Pick<Sortie, "jour" | "sport" | "distance_m" | "ignoree">;
 
 /** Distance maximale conseillée ce jour-là, ou `null` sans historique récent. */
 export function limiteSortie(jour: Jour, sorties: readonly Passee[]): number | null {
@@ -84,7 +84,8 @@ export function verifierSeance(s: Seance, autres: readonly Seance[], sorties: re
 
 const active = (s: Seance) => s.etat === "prevue" || s.etat === "faite";
 
-function tropProches(a: Seance, b: Seance): boolean {
+type Place = Pick<Seance, "jour" | "debut_utc">;
+export function tropProches(a: Place, b: Place): boolean {
   const h = repere("repos_entre_dures_h");
   if (a.debut_utc !== null && b.debut_utc !== null) {
     return Math.abs(Date.parse(a.debut_utc) - Date.parse(b.debut_utc)) < h * 3_600_000;
@@ -108,7 +109,8 @@ export function seanceRealisee(sortie: Pick<Sortie, "jour" | "sport">, seances: 
   const renfo = sortie.sport === "renforcement";
   if (!renfo && !A_PIED.includes(sortie.sport)) return null;
   const possibles = seances.filter(
-    (s) => s.jour === sortie.jour && s.etat === "prevue" && (s.type === "renforcement") === renfo,
+    (s) =>
+      s.jour === sortie.jour && (s.etat === "prevue" || s.etat === "manquee") && (s.type === "renforcement") === renfo,
   );
   return possibles.length === 1 ? possibles[0]! : null;
 }
