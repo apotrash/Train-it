@@ -4,6 +4,7 @@ import {
   ajustementEnCours,
   ajuster,
   alertesSeance,
+  annulerPause,
   CADRE_NEUTRE,
   choisirCreneau,
   decoder,
@@ -16,11 +17,14 @@ import {
   importerSortie,
   lire,
   marquerManquees,
+  mettreEnPause,
   noterRessenti,
   nouvelId,
+  pauses,
   preparerSemaine,
   recalculerAnciennes,
   regler,
+  reprendre,
   retablir,
   type SortieAImporter,
   seancesBloquees,
@@ -251,6 +255,29 @@ describe("semaine", () => {
     await garder();
     const l = await semaine();
     expect(l.filter((s) => s.type === "cotes").map((s) => [s.id, s.jour])).toEqual([[cotes.id, mercredi]]);
+  });
+  it("une pause retire les séances à venir, s'annule sans perte et reprend plus bas", async () => {
+    await garder();
+    const avant = await semaine();
+    const mardi = ajouterJours(LUNDI, 1);
+    await mettreEnPause(b, mardi, "maladie");
+    await mettreEnPause(b, mardi, "vacances");
+    expect((await semaine()).every((s) => s.jour < mardi)).toBe(true);
+    expect(await preparerSemaine(b, LUNDI, m)).toEqual({ possible: false, raison: "pause" });
+    await annulerPause(b);
+    expect(await semaine()).toEqual(avant);
+    expect(await pauses(b)).toEqual([]);
+
+    await mettreEnPause(b, LUNDI, "maladie");
+    const retour = ajouterJours(LUNDI, 14);
+    await reprendre(b, retour);
+    const p = await preparerSemaine(b, retour, {
+      jour: retour,
+      maintenant: instantLocal(retour, 0, FUSEAU),
+      fuseau: FUSEAU,
+    });
+    expect(p).toMatchObject({ possible: true });
+    expect(p?.possible && p.explications).toContainEqual({ sujet: "reprise", rang: 1, total: 3, jours: 14 });
   });
   it("refuse un déplacement qui rapproche deux séances dures, et garde l'heure locale", async () => {
     await garder();

@@ -42,6 +42,7 @@ const contexte = (o: Partial<Contexte> = {}): Contexte => ({
   gardees: [],
   remplacees: [],
   occupes: [],
+  pauses: [],
   ...o,
 });
 function semaine(o: Partial<Contexte> = {}): Extract<Proposition, { possible: true }> {
@@ -162,6 +163,14 @@ describe("semaine proposée", () => {
   it("compte une séance dure allégée comme déjà utilisée", () => {
     const allegee = { ...seance({ jour: ajouterJours(LUNDI, 1) }), type_prevu: "cotes" as const };
     expect(semaine({ gardees: [allegee] }).seances.some((s) => s.type === "cotes")).toBe(false);
+  });
+  it("après une pause, réduit la semaine et retire les séances dures sauf la sortie longue", () => {
+    const pauses = [{ debut: ajouterJours(LUNDI, -10), reprise: LUNDI, raison: "vacances" as const, retirees: [] }];
+    const p = semaine({ pauses });
+    expect(p.seances.filter((s) => estDure(s.type)).map((s) => s.type)).toEqual(["longue"]);
+    expect(p.seances.find((s) => s.type === "longue")!.distance_m).toBe(7500);
+    const total = (x: typeof p) => x.seances.reduce((t, s) => t + (s.distance_m ?? 0), 0);
+    expect(total(p)).toBeLessThan(0.6 * total(semaine()));
   });
   it("écoute l'état du jour", () => {
     expect(proposerSemaine(contexte({ etat: "rouge" }))).toEqual({ possible: false, raison: "repos" });

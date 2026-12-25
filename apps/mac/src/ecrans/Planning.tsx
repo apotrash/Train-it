@@ -3,6 +3,7 @@ import {
   ajouterJours,
   type Cadre,
   composer,
+  enPause,
   type Jour,
   lundi,
   type Niveau,
@@ -22,6 +23,7 @@ import {
   garderSemaine,
   lire,
   niveau,
+  pauses,
   preparerSemaine,
   reglerTout,
   retablir,
@@ -61,6 +63,7 @@ import {
   Selon,
   Semaine,
 } from "../ui/index.tsx";
+import { EnPause, MettreEnPause } from "./Pause.tsx";
 
 const ETATS_SEANCE = { prevue: "", faite: "Faite", manquee: "Manquée", annulee: "Annulée" };
 
@@ -68,20 +71,22 @@ async function planning(semaine: Jour) {
   const m = moment();
   const fin = ajouterJours(semaine, 6);
   const debut = new Date(`${semaine}T00:00:00`).getTime();
-  const [seances, occupes, dispo, n, blocages] = await Promise.all([
+  const [seances, occupes, dispo, n, blocages, arrets] = await Promise.all([
     lire.seancesEntre(base, semaine, fin),
     lire.occupesEntre(base, debut, new Date(`${ajouterJours(semaine, 7)}T00:00:00`).getTime()),
     cadre(base),
     niveau(base),
     seancesBloquees(base, m),
+    pauses(base),
   ]);
-  return { seances, occupes, dispo, niveau: n, blocages };
+  return { seances, occupes, dispo, niveau: n, blocages, pause: enPause(arrets) };
 }
 
 export function Planning({ jour }: { jour: Jour }) {
   const [semaine, setSemaine] = useState(lundi(jour));
   const [ajout, setAjout] = useState(false);
   const [reglage, setReglage] = useState(false);
+  const [arret, setArret] = useState(false);
   const [edition, setEdition] = useState<Seance | null>(null);
   const [supprimee, setSupprimee] = useState<Seance | null>(null);
   const [proposition, setProposition] = useState<Proposition | null>(null);
@@ -120,7 +125,20 @@ export function Planning({ jour }: { jour: Jour }) {
         <Bouton onClick={() => aller(lundi(jour))}>Cette semaine</Bouton>
         <Bouton onClick={() => aller(ajouterJours(semaine, 7))}>Semaine suivante</Bouton>
         <Bouton onClick={() => setReglage(!reglage)}>Mes disponibilités</Bouton>
+        {r.etat === "pret" && !r.donnees.pause && !arret && (
+          <Bouton onClick={() => setArret(true)}>Mettre le plan en pause</Bouton>
+        )}
       </Ligne>
+      {r.etat === "pret" && r.donnees.pause && <EnPause p={r.donnees.pause} jour={jour} />}
+      {arret && (
+        <MettreEnPause
+          jour={jour}
+          fermer={() => {
+            setArret(false);
+            setProposition(null);
+          }}
+        />
+      )}
       {reglage && r.etat === "pret" && (
         <Disponibilites
           jour={jour}

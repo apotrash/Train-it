@@ -1,10 +1,11 @@
-import { decompte, type Jour, lundi, type Seance } from "@train-it/domaine";
+import { decompte, enPause, type Jour, lundi, type Seance } from "@train-it/domaine";
 import {
   type Ajustement,
   ajustementEnCours,
   defaireAjustement,
   etatActuel,
   lire,
+  pauses,
   seancesBloquees,
 } from "@train-it/donnees";
 import { useEffect } from "react";
@@ -13,17 +14,19 @@ import { base, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES, texteBloc } from "../textes.ts";
 import { Bloc, Bouton, Discret, Liste, Message, Page, Selon } from "../ui/index.tsx";
+import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
 
 async function tableau(jour: Jour) {
-  const [seances, etat, ressenti, courses, sorties, blocages] = await Promise.all([
+  const [seances, etat, ressenti, courses, sorties, blocages, arrets] = await Promise.all([
     lire.seancesEntre(base, jour, jour),
     etatActuel(base, jour),
     lire.ressentiMatin(base, jour),
     lire.courses(base),
     lire.sorties(base, 20),
     seancesBloquees(base, moment()),
+    pauses(base),
   ]);
   const [ajustements, sansRessenti] = await Promise.all([
     Promise.all(seances.map((s) => ajustementEnCours(base, s.id))),
@@ -38,6 +41,7 @@ async function tableau(jour: Jour) {
     depart,
     course: course && { ...course, decompte: decompte(course, depart, jour) },
     blocages,
+    pause: enPause(arrets),
     aNoter: sansRessenti.filter((s) => s !== null),
   };
 }
@@ -60,6 +64,7 @@ export function Aujourdhui({ jour, ouvrirSortie }: { jour: Jour; ouvrirSortie: (
       <Selon de={r}>
         {(d) => (
           <>
+            {d.pause && <EnPause p={d.pause} jour={jour} />}
             <Bloc titre="Séance du jour">
               {d.seances.length === 0 && <p>Pas de séance prévue aujourd'hui.</p>}
               <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} ajustement={s.ajustement} />} />

@@ -18,10 +18,11 @@ import {
   verifierSeance,
 } from "./plan.ts";
 import { repere } from "./reperes.ts";
+import { enPause, type Pause, palierDeReprise } from "./reprise.ts";
 import { ajouterJours, type Jour, joursEntre, lundi } from "./temps.ts";
 import type { Course, Seance, TypeSeance } from "./types.ts";
 
-export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 1 } as const;
+export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 2 } as const;
 export const REGLE_CRENEAU = { nom: "creneau_occupe", version: 1 } as const;
 
 /** Point de départ déclaré, tant que les sorties enregistrées ne suffisent pas. */
@@ -47,6 +48,7 @@ export type Contexte = {
   /** Séances déjà proposées, qui seront remplacées. Leur jour est repris quand c'est possible. */
   remplacees: readonly Seance[];
   occupes: readonly Occupe[];
+  pauses: readonly Pause[];
 };
 
 export type Proposee = Omit<Seance, "id" | "etat">;
@@ -54,11 +56,12 @@ export type Explication =
   | { sujet: "phase"; phase: NomPhase }
   | { sujet: "allegee" | "affutage" | "semaine_de_course" | "apres_course" | "etat_orange" | "deja_commencee" }
   | { sujet: "longue"; distance_m: number; plus_longue_m: number }
+  | { sujet: "reprise"; rang: number; total: number; jours: number }
   | { sujet: "raccourcies" }
   | { sujet: "retirees"; types: TypeSeance[] };
 
 export type Proposition =
-  | { possible: false; raison: "passee" | "niveau" | "repos" | "complete" | "aucun_creneau" }
+  | { possible: false; raison: "passee" | "pause" | "niveau" | "repos" | "complete" | "aucun_creneau" }
   | { possible: true; seances: Proposee[]; explications: Explication[]; alertes: Alerte[] };
 
 type Dose = { type: TypeSeance; duree_s: number; distance_m: number | null; volume: number };
@@ -138,18 +141,22 @@ function besoins(c: Contexte): Besoins | null {
     const f = repere("affutage_facteur");
     return { courses: [facile(f), facile(f)], renfos: 0, explications };
   }
-  const f = affutage ? repere("affutage_facteur") : allegee ? repere("semaine_allegee_facteur") : 1;
-  if (affutage || allegee) explications.push({ sujet: affutage ? "affutage" : "allegee" });
+  const reprise = palierDeReprise(c.semaine, c.pauses);
+  const ordinaire = affutage ? repere("affutage_facteur") : allegee ? repere("semaine_allegee_facteur") : 1;
+  const f = Math.min(ordinaire, reprise?.facteur ?? 1);
+  if (reprise) explications.push({ sujet: "reprise", rang: reprise.rang, total: reprise.total, jours: reprise.jours });
+  else if (affutage || allegee) explications.push({ sujet: affutage ? "affutage" : "allegee" });
 
   // Toujours strictement sous la limite, par paliers de 500 m.
   const visee =
     f < 1 ? Math.round((plus_longue_m * f) / PAS_M) * PAS_M : (Math.ceil(limite / PAS_M - 1e-9) - 1) * PAS_M;
   const plafond = Math.floor((repere(PLAFONDS[phase]) * 3600) / h.s_par_m / PAS_M) * PAS_M;
-  const calme = c.etat === "orange";
+  const orange = c.etat === "orange";
+  const calme = orange || reprise !== null;
   const distance_m = Math.max(PAS_M, Math.min(visee, plafond, calme ? h.distance_m : Number.POSITIVE_INFINITY));
   const longue: Dose = { type: "longue", distance_m, duree_s: minutes(distance_m * h.s_par_m), volume: 1 };
   explications.push({ sujet: "longue", distance_m, plus_longue_m });
-  if (calme) explications.push({ sujet: "etat_orange" });
+  if (orange) explications.push({ sujet: "etat_orange" });
 
   const dure: Dose = { ...facile(f), type: typeDur(phase, rang) };
   const courses = [longue, facile(f)];
@@ -296,6 +303,7 @@ const reduite = (d: Dose, f: number): Dose => ({
 
 export function proposerSemaine(c: Contexte): Proposition {
   if (ajouterJours(c.semaine, 6) < c.aujourdhui) return { possible: false, raison: "passee" };
+  if (enPause(c.pauses)) return { possible: false, raison: "pause" };
   if (c.etat === "rouge") return { possible: false, raison: "repos" };
   const tout = besoins(c);
   if (!tout) return { possible: false, raison: "niveau" };

@@ -20,6 +20,7 @@ import {
 import { alertesSeance, etatActuel } from "./actions.ts";
 import { type Base, nouvelId, type Operation, type Valeur } from "./base.ts";
 import * as lire from "./lectures.ts";
+import { pauses } from "./pause.ts";
 
 /** Instant et fuseau donnés par l'écran : cette couche ne lit pas l'horloge. */
 export type Moment = { jour: Jour; maintenant: number; fuseau: string };
@@ -54,7 +55,7 @@ async function allegees(b: Base, de: Jour, a: Jour): Promise<Map<string, TypeSea
 
 async function contexte(b: Base, semaine: Jour, m: Moment, c: Cadre): Promise<Contexte> {
   const [de, fin, a] = [ajouterJours(semaine, -3), ajouterJours(semaine, 6), ajouterJours(semaine, 9)];
-  const [seances, changees, sorties, courses, n, etat, pris, depart] = await Promise.all([
+  const [seances, changees, sorties, courses, n, etat, pris, depart, arrets] = await Promise.all([
     lire.seancesEntre(b, de, a),
     allegees(b, de, a),
     lire.sorties(b),
@@ -63,6 +64,7 @@ async function contexte(b: Base, semaine: Jour, m: Moment, c: Cadre): Promise<Co
     etatActuel(b, m.jour),
     occupes(b, semaine, fin, m.fuseau),
     lire.reglage(b, "plan.depart", semaine),
+    pauses(b),
   ]);
   const remplacable = (s: Seance) =>
     s.origine === "calcul" &&
@@ -85,6 +87,7 @@ async function contexte(b: Base, semaine: Jour, m: Moment, c: Cadre): Promise<Co
     gardees: seances.filter((s) => !remplacable(s)).map((s) => ({ ...s, type_prevu: changees.get(s.id) ?? s.type })),
     remplacees: seances.filter(remplacable),
     occupes: pris,
+    pauses: arrets,
   };
 }
 

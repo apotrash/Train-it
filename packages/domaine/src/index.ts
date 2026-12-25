@@ -6,6 +6,7 @@ export * from "./gpx.ts";
 export * from "./indicateurs.ts";
 export * from "./plan.ts";
 export * from "./reperes.ts";
+export * from "./reprise.ts";
 export * from "./semaine.ts";
 export * from "./temps.ts";
 export * from "./tendances.ts";
