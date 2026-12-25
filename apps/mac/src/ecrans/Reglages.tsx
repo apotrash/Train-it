@@ -6,6 +6,7 @@ import { relireTout, useRequete } from "../systeme/requetes.ts";
 import { Bloc, Bouton, Discret, Ligne, Message, Onglets, Page, Selon } from "../ui/index.tsx";
 import { Affichage } from "./Affichage.tsx";
 import { Chiffrement } from "./Chiffrement.tsx";
+import { ClaudeSurMac } from "./ClaudeSurMac.tsx";
 import { CleClaude } from "./CleClaude.tsx";
 import { Connexions } from "./Connexions.tsx";
 import { Disponibilites } from "./Disponibilites.tsx";
@@ -33,7 +34,12 @@ export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; p
     <Page titre="Réglages">
       <Onglets noms={PAGES_REGLAGES} actuel={page} choisir={setPage} />
       {page === "Disponibilités" && <MesDisponibilites jour={jour} />}
-      {page === "Connexions" && <Connexions />}
+      {page === "Connexions" && (
+        <>
+          <Connexions />
+          <ClaudeSurMac />
+        </>
+      )}
       {page === "Entraînement" && <Seuils />}
       {page === "Notifications" && <Avis />}
       {page === "Textes de l'IA" && <CleClaude />}

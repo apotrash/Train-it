@@ -1,0 +1,172 @@
+[
+  {
+    "name": "planning",
+    "title": "Lire le planning",
+    "description": "Séances prévues, faites ou manquées entre deux jours, avec leur contenu, les allègements décidés par Train-it, une pause éventuelle, les courses de la période et les propositions qui attendent l'accord de la personne. À appeler pour toute question sur ce qu'il faut faire un jour donné, au lieu de deviner. Sans dates : d'aujourd'hui aux 13 jours suivants.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "du": { "type": "string", "description": "Premier jour, AAAA-MM-JJ" },
+        "au": { "type": "string", "description": "Dernier jour, AAAA-MM-JJ, 92 jours plus tard au plus" }
+      }
+    },
+    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "sorties",
+    "title": "Lire les sorties",
+    "description": "Sorties enregistrées entre deux jours : durée, distance, dénivelé, fréquence cardiaque, indicateurs calculés et ressenti noté après. L'identifiant sert à noter un ressenti. Les traces et positions ne sont jamais fournies. Sans dates : les 28 derniers jours.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "du": { "type": "string", "description": "Premier jour, AAAA-MM-JJ" },
+        "au": { "type": "string", "description": "Dernier jour, AAAA-MM-JJ, 92 jours plus tard au plus" }
+      }
+    },
+    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "recuperation",
+    "title": "Lire la récupération",
+    "description": "Nuits, variabilité cardiaque, fréquence cardiaque de repos, ressentis du matin et pesées entre deux jours. Un jour absent n'a pas été mesuré. Sans dates : les 14 derniers jours.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "du": { "type": "string", "description": "Premier jour, AAAA-MM-JJ" },
+        "au": { "type": "string", "description": "Dernier jour, AAAA-MM-JJ, 92 jours plus tard au plus" }
+      }
+    },
+    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "courses",
+    "title": "Lire les courses",
+    "description": "Toutes les courses préparées, passées et à venir : date, distance, dénivelé, points de passage, matériel obligatoire, inscription et jours restants.",
+    "inputSchema": { "type": "object", "additionalProperties": false, "properties": {} },
+    "annotations": { "readOnlyHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "ajouter_ressenti",
+    "title": "Noter un ressenti",
+    "description": "Note le ressenti du matin, ou celui d'une sortie si `sortie_id` est donné. N'envoie que ce que la personne a dit : une valeur non dite s'omet, elle ne s'estime pas. Un ressenti déjà noté garde ses autres valeurs. Train-it peut ensuite alléger la prochaine séance.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "jour": {
+          "type": "string",
+          "description": "Jour du ressenti du matin, AAAA-MM-JJ, sept jours en arrière au plus. Aujourd'hui par défaut. Inutile avec `sortie_id`"
+        },
+        "sortie_id": { "type": "string", "description": "Identifiant rendu par `sorties`" },
+        "fatigue": { "type": "integer", "minimum": 0, "maximum": 10, "description": "Le matin seulement" },
+        "malade": { "type": "boolean", "description": "Fièvre ou maladie. Le matin seulement" },
+        "effort": { "type": "integer", "minimum": 1, "maximum": 10, "description": "Après une sortie seulement" },
+        "jambes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Jambes lourdes, 10 au pire. Après une sortie seulement"
+        },
+        "moral": { "type": "integer", "minimum": 0, "maximum": 10, "description": "Après une sortie seulement" },
+        "digestion": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10,
+          "description": "Troubles digestifs, 10 au pire. Après une sortie seulement"
+        },
+        "douleur": { "type": "integer", "minimum": 0, "maximum": 10 },
+        "douleur_zone": {
+          "type": "string",
+          "enum": ["pied", "cheville", "tendon", "mollet", "tibia", "genou", "cuisse", "hanche", "dos", "autre"]
+        },
+        "foulee_modifiee": { "type": "boolean", "description": "La douleur change la foulée" },
+        "signe_alarme": {
+          "type": "boolean",
+          "description": "Douleur dans la poitrine, malaise ou essoufflement inhabituel"
+        },
+        "remarque": { "type": "string", "maxLength": 1000, "description": "Les mots de la personne" }
+      }
+    },
+    "annotations": { "readOnlyHint": false, "destructiveHint": true, "idempotentHint": true, "openWorldHint": false }
+  },
+  {
+    "name": "proposer_changement",
+    "title": "Proposer une séance ou un changement",
+    "description": "Propose d'ajouter, de modifier ou de retirer une séance. Rien ne change dans le planning : la proposition attend l'accord de la personne dans Train-it, qui vérifie aussi la charge et la récupération. Lire d'abord `planning`. Pour déplacer une séance, `modifier` avec le nouveau jour et sans `contenu`.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["action", "raison"],
+      "properties": {
+        "action": { "type": "string", "enum": ["ajouter", "modifier", "retirer"] },
+        "raison": { "type": "string", "maxLength": 300, "description": "Une phrase, montrée à la personne" },
+        "seance_id": { "type": "string", "description": "Séance à modifier ou à retirer, rendue par `planning`" },
+        "jour": { "type": "string", "description": "AAAA-MM-JJ, à partir d'aujourd'hui. Obligatoire pour ajouter" },
+        "heure": { "type": "string", "description": "HH:MM, heure du Mac, si elle est connue" },
+        "contenu": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["type", "titre", "blocs"],
+          "description": "Obligatoire pour ajouter. Pour modifier, remplace tout le contenu de la séance",
+          "properties": {
+            "type": {
+              "type": "string",
+              "enum": ["endurance", "longue", "cotes", "seuil", "marche", "descente", "renforcement"]
+            },
+            "titre": { "type": "string", "maxLength": 80, "description": "Quelques mots en français" },
+            "distance_m": { "type": "number", "exclusiveMinimum": 0 },
+            "denivele_m": { "type": "number", "minimum": 0 },
+            "blocs": {
+              "type": "array",
+              "minItems": 1,
+              "maxItems": 30,
+              "description": "Parties dans l'ordre. Une séance dure commence par un échauffement et finit par un retour au calme",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["nom", "duree_s", "effort_min", "effort_max"],
+                "properties": {
+                  "nom": { "type": "string", "enum": ["echauffement", "effort", "facile", "retour", "renforcement"] },
+                  "duree_s": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 86400,
+                    "description": "Durée d'une répétition"
+                  },
+                  "fois": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 100,
+                    "description": "Répétitions, 1 par défaut"
+                  },
+                  "recup_s": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 3600,
+                    "description": "Récupération après chaque répétition"
+                  },
+                  "effort_min": { "type": "integer", "minimum": 1, "maximum": 10 },
+                  "effort_max": { "type": "integer", "minimum": 1, "maximum": 10 },
+                  "cible": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": ["sur", "de", "a"],
+                    "properties": {
+                      "sur": { "type": "string", "enum": ["fc", "allure"] },
+                      "de": { "type": "integer", "description": "Bpm, ou secondes par km de la plus rapide" },
+                      "a": { "type": "integer", "description": "Bpm, ou secondes par km de la plus lente" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+  }
+]

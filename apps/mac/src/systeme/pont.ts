@@ -2,7 +2,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import type { Lecture, SeanceDictee } from "@train-it/domaine";
-import type { Base } from "@train-it/donnees";
+import type { Base, Depot } from "@train-it/donnees";
 
 export const base: Base = {
   lire: (sql, parametres = []) => invoke("base_lire", { sql, parametres }),
@@ -106,6 +106,16 @@ export const ia = {
     invoke<{ courses: CourseTrouvee[] }>("course_chercher", { demande }).then((r) => r.courses),
   lireCourse: (course: string, quoi: ALire) => invoke<Lecture>("course_lire", { course, quoi }),
   composerSeance: (phrase: string) => invoke<SeanceDictee>("seance_composer", { phrase }),
+};
+
+/** L'app Claude de ce Mac, avec le compte de la personne. Elle ne passe jamais par la clé API. */
+export const claude = {
+  etat: () => invoke<{ autorise: boolean; dernier_acces: string | null }>("claude_etat"),
+  /** Donne l'accès, puis ouvre l'extension dans l'app Claude. */
+  autoriser: () => invoke<void>("claude_autoriser"),
+  couper: () => invoke<void>("claude_couper"),
+  depots: () => invoke<Depot[]>("claude_depots"),
+  retirer: (id: string) => invoke<void>("claude_retirer", { id }),
 };
 
 export const surModification = (f: () => void) => listen("donnees-modifiees", f);
