@@ -51,6 +51,14 @@ pub enum Erreur {
     ConnexionExpiree,
     #[error("service injoignable : {0}")]
     ServiceInjoignable(String),
+    #[error("téléchargement abandonné")]
+    TelechargementAbandonne,
+    #[error("téléchargement abîmé : {0}")]
+    TelechargementAbime(String),
+    #[error("aucun chemin trouvé : {0}")]
+    CheminIntrouvable(String),
+    #[error("moteur de tracé : {0}")]
+    MoteurEnPanne(String),
     #[error("base : {0}")]
     Sql(rusqlite::Error),
     #[error("fichier : {0}")]
@@ -86,6 +94,10 @@ impl Erreur {
             Self::ConnexionAbandonnee => "connexion_abandonnee",
             Self::ConnexionExpiree => "connexion_expiree",
             Self::ServiceInjoignable(_) => "service_injoignable",
+            Self::TelechargementAbandonne => "telechargement_abandonne",
+            Self::TelechargementAbime(_) => "telechargement_abime",
+            Self::CheminIntrouvable(_) => "chemin_introuvable",
+            Self::MoteurEnPanne(_) => "moteur_en_panne",
             Self::Sql(_) => "sql",
             Self::Fichier(_) => "fichier",
         }

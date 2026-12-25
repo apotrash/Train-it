@@ -1,7 +1,7 @@
 /** Seul fichier qui parle à Rust. L'app iPhone aura le sien, avec les mêmes fonctions. */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { Lecture } from "@train-it/domaine";
+import type { Etape, Lecture, PointTrace } from "@train-it/domaine";
 import type { Base } from "@train-it/donnees";
 
 export const base: Base = {
@@ -102,6 +102,37 @@ export const ia = {
   chercherCourse: (demande: string) =>
     invoke<{ courses: CourseTrouvee[] }>("course_chercher", { demande }).then((r) => r.courses),
   lireCourse: (course: string, quoi: ALire) => invoke<Lecture>("course_lire", { course, quoi }),
+};
+
+export type Zone = { nom: string; octets: number; recue_le: string };
+export type EtatItineraires = {
+  moteur: boolean;
+  zones: Zone[];
+  /** `zone` vaut `null` pendant l'installation du moteur. */
+  en_cours: { zone: string | null; recus: number; total: number | null } | null;
+};
+export type Lieu = { nom: string; lat: number; lon: number };
+
+export const itineraires = {
+  etat: () => invoke<EtatItineraires>("itineraire_etat"),
+  /** Installe le moteur s'il manque, puis reçoit les zones. Répond quand tout est là. */
+  telecharger: (zones: readonly string[]) => invoke<void>("itineraire_telecharger", { zones }),
+  abandonner: () => invoke<void>("itineraire_abandonner"),
+  supprimerZone: (zone: string) => invoke<void>("itineraire_supprimer_zone", { zone }),
+  /** `points` est vide s'il manque le moteur ou des zones. Leur altitude est celle, approximative, du moteur. */
+  calculer: async (
+    etapes: readonly Etape[],
+    difficulte: number,
+  ): Promise<{ points: PointTrace[]; manquantes: string[] }> => {
+    type Recu = { points: [number, number, number | null][]; manquantes: string[] };
+    const r = await invoke<Recu>("itineraire_calculer", { etapes, difficulte });
+    return { ...r, points: r.points.map(([lon, lat, alt]) => ({ lat, lon, alt: alt ?? Number.NaN })) };
+  },
+  altitudes: (points: readonly PointTrace[]) =>
+    invoke<(number | null)[]>("itineraire_altitudes", { points: points.map((p) => [p.lon, p.lat]) }),
+  lieux: (demande: string) => invoke<Lieu[]>("itineraire_lieux", { demande }),
+  /** Copie la trace dans Téléchargements. Rend son chemin. */
+  exporter: (empreinte: string, nom: string) => invoke<string>("gpx_exporter", { empreinte, nom }),
 };
 
 export const surModification = (f: () => void) => listen("donnees-modifiees", f);

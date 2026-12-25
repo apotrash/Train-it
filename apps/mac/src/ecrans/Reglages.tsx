@@ -4,6 +4,7 @@ import { useState } from "react";
 import { avis, base, systeme } from "../systeme/pont.ts";
 import { relireTout, useRequete } from "../systeme/requetes.ts";
 import { Bloc, Bouton, Discret, Ligne, Message, Onglets, Page, Selon } from "../ui/index.tsx";
+import { Cartes } from "./Cartes.tsx";
 import { CleClaude } from "./CleClaude.tsx";
 import { Connexions } from "./Connexions.tsx";
 import { Disponibilites } from "./Disponibilites.tsx";
@@ -14,6 +15,7 @@ export const PAGES_REGLAGES = [
   "Disponibilités",
   "Connexions",
   "Entraînement",
+  "Cartes",
   "Notifications",
   "Textes de l'IA",
   "Données et sauvegarde",
@@ -32,6 +34,7 @@ export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; p
       {page === "Disponibilités" && <MesDisponibilites jour={jour} />}
       {page === "Connexions" && <Connexions />}
       {page === "Entraînement" && <Seuils />}
+      {page === "Cartes" && <Cartes />}
       {page === "Notifications" && <Avis />}
       {page === "Textes de l'IA" && <CleClaude />}
       {page === "Données et sauvegarde" && (

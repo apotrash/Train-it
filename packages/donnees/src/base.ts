@@ -11,7 +11,8 @@ export type Table =
   | "pesees"
   | "ressentis"
   | "creneaux_occupes"
-  | "ajustements";
+  | "ajustements"
+  | "traces";
 
 export type Operation =
   | { action: "enregistrer"; table: Table; id?: string; champs: Record<string, Valeur> }

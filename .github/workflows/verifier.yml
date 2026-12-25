@@ -56,3 +56,6 @@ jobs:
       - name: Tests Rust sur Mac
         run: cargo test --locked
         working-directory: apps/mac/src-tauri
+      - name: Le vrai moteur d'itinéraires s'installe et trace
+        run: cargo test --locked -- --ignored
+        working-directory: apps/mac/src-tauri

@@ -110,7 +110,7 @@ impl Base {
             for f in std::fs::read_dir(&self.dossier)? {
                 let f = f?;
                 let nom = f.file_name().to_string_lossy().into_owned();
-                if ["originaux", "avant-evolution"].contains(&nom.as_str()) {
+                if ["originaux", "avant-evolution", crate::itineraire::DOSSIER].contains(&nom.as_str()) {
                     std::fs::remove_dir_all(f.path())?;
                 } else if nom == "memoire.csv" || nom.contains(".db") {
                     std::fs::remove_file(f.path())?;

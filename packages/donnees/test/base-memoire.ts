@@ -1,4 +1,5 @@
 /** Base en mémoire avec les vraies évolutions de l'app. Les garanties d'écriture sont testées côté Rust. */
+import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { type Base, nouvelId } from "../src/index.ts";
@@ -32,9 +33,11 @@ export function baseMemoire(): Base & { db: DatabaseSync } {
       return o.slice().buffer as ArrayBuffer;
     },
     rangerOriginal: async (nom, o) => {
-      const deja_recu = originaux.has(nom);
-      originaux.set(nom, o);
-      return { empreinte: nom, deja_recu };
+      const empreinte = createHash("sha256").update(o).digest("hex");
+      const deja_recu = originaux.has(empreinte);
+      originaux.set(empreinte, o);
+      if (!deja_recu) db.prepare("INSERT INTO originaux VALUES (?, ?, ?, '')").run(empreinte, nom, o.length);
+      return { empreinte, deja_recu };
     },
     lireOriginal: async (e) => originaux.get(e)!.slice().buffer as ArrayBuffer,
     ecrire: async (ops) => {
