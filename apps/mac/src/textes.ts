@@ -19,7 +19,7 @@ import {
   type ValeurCourse,
   versionCourte,
 } from "@train-it/domaine";
-import type { Blocage } from "@train-it/donnees";
+import type { Blocage, OrigineFc } from "@train-it/donnees";
 
 export const TYPES_SEANCE = NOMS_SEANCE;
 export const SPORTS: Record<Sport, string> = {
@@ -73,6 +73,11 @@ export const MOTIFS: Record<Motif, string> = {
   fc_repos_haute: "fréquence cardiaque de repos au-dessus de ta plage habituelle",
   nuit_courte: "nuit courte",
 };
+export const ORIGINES_FC: Record<OrigineFc, string> = {
+  effort: "Mesurée pendant un effort maximal",
+  montre: "Estimée par ma montre",
+  formule: "Estimée par une formule",
+};
 export const PAUSES: Record<RaisonPause, string> = {
   maladie: "Maladie",
   blessure: "Blessure",
@@ -81,11 +86,13 @@ export const PAUSES: Record<RaisonPause, string> = {
 };
 const ERREURS: Record<string, string> = {
   heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
+  zones_incompletes: "Remplis les quatre limites de zone, ou laisse-les toutes vides.",
+  zones_desordonnees: "Chaque limite de zone doit dépasser la précédente et rester sous ta FC maximale.",
   phrase_invalide: "Cette phrase ne correspond pas. Vérifie les douze mots et leur ordre.",
   dossier_absent: "Le dossier de sauvegarde est introuvable.",
   sauvegarde_illisible: "Cette sauvegarde est abîmée. Essaie une date plus ancienne.",
   base_plus_recente: "Ces données viennent d'une version plus récente de Train-it. Mets l'app à jour.",
-  cle_absente: "Ajoute d'abord ta clé Claude dans Moi.",
+  cle_absente: "Ajoute d'abord ta clé Claude dans Réglages, Textes de l'IA.",
   cle_refusee: "Cette clé Claude est refusée. Vérifie-la dans ton compte Claude Console.",
   credits_epuises: "Ton compte Claude Console n'a plus de crédits.",
   plafond_atteint: "Le plafond de dépense du mois ne permet pas cet appel. Tu peux remplir la fiche à la main.",

@@ -165,7 +165,7 @@ try {
 
   await cliquer("Courses");
   await cliquer("Ajouter une course");
-  await voir("ajoute ta clé Claude dans Moi");
+  await voir("ajoute ta clé Claude dans Réglages");
   await cliquer("Remplir à la main");
   await voir("Nouvelle course");
   await cliquer("Ajouter un point de passage");
@@ -233,7 +233,8 @@ try {
   dimanche.setHours(0, 0, 0, 0);
   dimanche.setDate(dimanche.getDate() + (7 - (dimanche.getDay() || 7)) + 7);
   google.occupe = [{ start: dimanche.toISOString(), end: new Date(dimanche.getTime() + 86_400_000).toISOString() }];
-  await cliquer("Moi");
+  await cliquer("Réglages");
+  await cliquer("Connexions");
   await cliquer("Connecter");
   await remplir({ client_id: "fictif.apps.googleusercontent.com", client_secret: "secret-fictif" });
   await capture("3-agenda");
@@ -244,7 +245,8 @@ try {
   await voir("Occupé, 00 h 00 à 00 h 00");
   await capture("3-planning-occupe");
   google.refuse = true;
-  await cliquer("Moi");
+  await cliquer("Réglages");
+  await cliquer("Connexions");
   await cliquer("Synchroniser");
   await voir("l'accès a expiré");
   google.refuse = false;
@@ -318,7 +320,8 @@ try {
   await voir("Courbes selon la distance");
   etape("sans carte graphique, le reste de la sortie s'affiche");
 
-  await cliquer("Moi");
+  await cliquer("Réglages");
+  await cliquer("Données et sauvegarde");
   // Le formulaire de restauration a aussi un champ « dossier », affiché avant celui-ci : attendre le bon.
   await voir("Utiliser ce dossier");
   await remplir({ dossier: cloud });
@@ -333,13 +336,32 @@ try {
   await voir("Dernière sauvegarde");
   await cliquer("Essayer une restauration");
   await voir("Dernier essai de restauration réussi");
+  await cliquer("Notifications");
   await cliquer("Activer les notifications");
   await voir("Activées : deux par jour au plus");
   // Laisse passer une vérification : une erreur viderait l'écran ou bloquerait la suite.
   await attendre(3500);
-  await capture("6-moi");
+  await capture("6-reglages");
   exiger(readdirSync(join(cloud, "Train-it", "originaux")).length === 2, "La sortie et la trace doivent être gardées.");
   etape("sauvegarde chiffrée activée, essai de restauration réussi");
+
+  await cliquer("Moi");
+  await voir("Plus longue sortie");
+  await remplir({ prenom: "Prénom fictif", fc_max: 190, zone1: 120, zone2: 140, zone3: 160 });
+  await cliquer("Enregistrer mon profil");
+  await voir("Remplis les quatre limites de zone");
+  await remplir({ zone4: 175 });
+  await cliquer("Enregistrer mon profil");
+  await voir("Enregistré.");
+  await cliquer("Planning");
+  await cliquer("Moi");
+  await voir("Mon profil");
+  exiger(
+    (await js("return document.querySelector('[name=prenom]').value")) === "Prénom fictif",
+    "Le profil doit être retrouvé.",
+  );
+  await capture("6-moi");
+  etape("profil facultatif, zones contrôlées, réponses retrouvées");
 
   await cliquer("Planning");
   await cliquer("Semaine suivante");
@@ -366,7 +388,8 @@ try {
   await ouvrir();
   await voir("dans 200 jours");
   await voir("Faite");
-  await cliquer("Moi");
+  await cliquer("Réglages");
+  await cliquer("À propos");
   await voir("Ouverture en");
   const ms = Number((await js("return document.body.innerText")).match(/Ouverture en (\d+) ms/)[1]);
   etape(`tout est retrouvé après fermeture ; ouverture en ${ms} ms (machine de test)`);

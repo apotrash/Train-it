@@ -75,8 +75,8 @@ export function AjoutCourse({ remplir, fermer }: Props) {
             </>
           ) : (
             <Discret>
-              Pour chercher une course et lire son site, ajoute ta clé Claude dans Moi. Tu peux aussi remplir la fiche à
-              la main.
+              Pour chercher une course et lire son site, ajoute ta clé Claude dans Réglages. Tu peux aussi remplir la
+              fiche à la main.
             </Discret>
           )
         }

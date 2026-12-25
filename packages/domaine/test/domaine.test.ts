@@ -26,6 +26,7 @@ import {
   tendancePoids,
   verifierSeance,
   vitesseAscensionnelle,
+  zonesValides,
 } from "../src/index.ts";
 
 /** Sortie fictive : une mesure par seconde, vitesse et altitude données par des fonctions. */
@@ -123,6 +124,13 @@ describe("fréquence cardiaque", () => {
   });
   it("répartit le temps par zone", () => {
     expect(tempsParZone(sortie(601, { fc: (t) => (t <= 200 ? 120 : 160) }), [130, 150])).toEqual([200, 0, 400]);
+  });
+
+  it("refuse des zones qui ne montent pas ou dépassent la FC maximale", () => {
+    expect(zonesValides([120, 140, 160, 175], 190)).toBe(true);
+    expect(zonesValides([120, 140, 160, 175], null)).toBe(true);
+    expect(zonesValides([120, 120, 160, 175], 190)).toBe(false);
+    expect(zonesValides([120, 140, 160, 190], 190)).toBe(false);
   });
   it("marque un pic et un saut GPS sans les effacer", () => {
     const m = sortie(300);

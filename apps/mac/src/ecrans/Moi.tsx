@@ -1,280 +1,116 @@
-import { type NomRepere, REPERES } from "@train-it/domaine";
-import { useState } from "react";
-import { agenda, avis, type Connexion, codeErreur, type Identifiants, sauvegarde, systeme } from "../systeme/pont.ts";
-import { relireTout, useRequete } from "../systeme/requetes.ts";
-import { instant, SERVICES, texteErreur } from "../textes.ts";
-import { Bloc, Bouton, Champ, Discret, Formulaire, Ligne, Message, Page, Selon } from "../ui/index.tsx";
-import { CleClaude } from "./CleClaude.tsx";
-import { Restauration } from "./Restauration.tsx";
+import { type Jour, zonesValides } from "@train-it/domaine";
+import { enregistrerProfil, type OrigineFc, type Profil, profil } from "@train-it/donnees";
+import { fuseauActuel } from "../systeme/moment.ts";
+import { base } from "../systeme/pont.ts";
+import { useRequete } from "../systeme/requetes.ts";
+import { date, km, ORIGINES_FC, ou } from "../textes.ts";
+import { Bloc, Champ, Choix, Discret, Donnees, Formulaire, Ligne, Page, Selon, ZoneTexte } from "../ui/index.tsx";
 
-export function Moi() {
-  const etat = useRequete("systeme", async () => ({
-    ...(await systeme.etat()),
-    ouverture: await systeme.pret(),
-    auto: await systeme.demarrageAuto(),
-  }));
-  const connexions = useRequete("connexions", systeme.connexions);
+const ZONES = [1, 2, 3, 4] as const;
+
+export function Moi({ jour }: { jour: Jour }) {
+  const r = useRequete(`profil:${jour}`, () => profil(base, jour));
   return (
     <Page titre="Moi">
-      <Bloc titre="Connexions">
-        <Selon de={connexions}>{(liste) => liste.map((c) => <Service key={c.service} c={c} />)}</Selon>
-        <Discret>Coros et Withings ne sont pas encore branchés. Les fichiers FIT s'importent dans Sorties.</Discret>
-      </Bloc>
-      <Avis />
-      <CleClaude />
-      <Sauvegarde />
-      <Bloc titre="Ce Mac">
-        <Selon de={etat}>
-          {(s) => (
-            <>
-              {s.disque_chiffre === false && (
-                <Message>
-                  Le disque de ce Mac n'est pas chiffré. Active FileVault dans Réglages Système, Confidentialité et
-                  sécurité.
-                </Message>
-              )}
-              <p>
-                Version {s.version}. Ouverture en {s.ouverture} ms.
-                {s.memoire_mo !== null && ` Mémoire : ${s.memoire_mo} Mo.`}
-              </p>
-              <Discret>Données : {s.dossier}</Discret>
-              <Ligne>
-                <p>{s.auto ? "Train-it s'ouvre avec le Mac." : "Train-it ne s'ouvre pas avec le Mac."}</p>
-                <Bouton onClick={() => systeme.reglerDemarrageAuto(!s.auto).then(relireTout)}>
-                  {s.auto ? "Désactiver" : "Activer"}
-                </Bouton>
-              </Ligne>
-            </>
-          )}
-        </Selon>
-      </Bloc>
-      <Bloc titre="Repères scientifiques">
-        <details>
-          <summary>Voir les seuils utilisés et leur source</summary>
-          <ul>
-            {(Object.keys(REPERES) as NomRepere[]).map((nom) => (
-              <li key={nom}>
-                {nom.replaceAll("_", " ")} : {REPERES[nom].valeur}. Solidité : {REPERES[nom].solidite}.{" "}
-                {REPERES[nom].source ?? "Sans étude directe"}, lu le {REPERES[nom].lu_le}.
-              </li>
-            ))}
-          </ul>
-        </details>
-      </Bloc>
+      <Selon de={r}>{(d) => <MonProfil {...d} />}</Selon>
     </Page>
   );
 }
 
-function Service({ c }: { c: Connexion }) {
-  const [etape, setEtape] = useState<"repos" | "saisie" | "navigateur">("repos");
-  const [message, setMessage] = useState<string | null>(null);
-  const nom = SERVICES[c.service] ?? c.service;
-  const connecter = async (identifiants: Identifiants | null) => {
-    setMessage(null);
-    setEtape("navigateur");
-    try {
-      await agenda.connecter(identifiants);
-      setEtape("repos");
-    } catch (e) {
-      setMessage(texteErreur(codeErreur(e)));
-      // Après une restauration, le trousseau est vide : la saisie est le seul moyen de continuer.
-      setEtape("saisie");
-    }
+function MonProfil({ saisi: p, mesures: m }: Awaited<ReturnType<typeof profil>>) {
+  const envoyer = async (f: FormData) => {
+    const texte = (nom: string) => String(f.get(nom) ?? "").trim() || null;
+    const nombre = (nom: string) => (texte(nom) === null ? null : Number(f.get(nom)));
+    const fc_max = nombre("fc_max");
+    const bornes = ZONES.map((z) => nombre(`zone${z}`));
+    if (bornes.some((b) => b === null) && bornes.some((b) => b !== null)) throw { code: "zones_incompletes" };
+    const zones = bornes[0] === null ? null : (bornes as number[]);
+    if (zones && !zonesValides(zones, fc_max)) throw { code: "zones_desordonnees" };
+    await enregistrerProfil(base, {
+      prenom: texte("prenom"),
+      naissance: nombre("naissance"),
+      fc_max,
+      fc_max_origine: fc_max === null ? null : (f.get("fc_max_origine") as OrigineFc),
+      zones,
+      blessures: texte("blessures"),
+      allergies: texte("allergies"),
+      regime: texte("regime"),
+      traitements: texte("traitements"),
+      montre: texte("montre"),
+      ceinture: texte("ceinture"),
+      renforcement: texte("renforcement"),
+      boucles: texte("boucles"),
+    } satisfies Profil);
   };
-  const deconnecter = async () => {
-    const prevenu = await agenda.deconnecter();
-    setMessage(
-      prevenu
-        ? null
-        : `${nom} est déconnecté, mais Google n'a pas pu être prévenu. Retire aussi l'accès sur myaccount.google.com/connections.`,
-    );
-    setEtape("repos");
-  };
-  if (etape === "navigateur") {
-    return (
-      <Ligne>
-        <p>Donne l'accès dans ton navigateur, puis reviens ici.</p>
-        <Bouton onClick={agenda.abandonner}>Annuler</Bouton>
-      </Ligne>
-    );
-  }
   return (
     <>
-      <Ligne>
-        <p>
-          {nom} : {etatDe(c)}
-        </p>
-        {c.etat === "absente" && etape === "repos" && <Bouton onClick={() => setEtape("saisie")}>Connecter</Bouton>}
-        {c.etat === "autorisation_expiree" && (
-          <Bouton principal onClick={() => connecter(null)}>
-            Reconnecter
-          </Bouton>
-        )}
-        {(c.etat === "active" || c.etat === "en_erreur") && (
-          <Bouton onClick={systeme.synchroniser}>Synchroniser</Bouton>
-        )}
-        {c.etat !== "absente" && etape === "repos" && (
-          <>
-            <Bouton onClick={() => setEtape("saisie")}>Changer les agendas</Bouton>
-            <Bouton onClick={deconnecter}>Déconnecter</Bouton>
-          </>
-        )}
-      </Ligne>
-      {c.message && <Message>{c.message}</Message>}
-      {message && <Message>{message}</Message>}
-      {etape === "saisie" && (
-        <Formulaire
-          action="Continuer dans le navigateur"
-          annuler={() => {
-            setMessage(null);
-            setEtape("repos");
-          }}
-          envoyer={(f) =>
-            connecter({
-              client_id: String(f.get("client_id")),
-              client_secret: String(f.get("client_secret")),
-              agendas: String(f.get("agendas")).split(/[\s,;]+/),
-            })
-          }
-        >
-          <Discret>
-            Train-it lit seulement tes heures occupées, jamais le titre, le lieu ni les participants. Les identifiants
-            viennent de ton projet Google et restent dans le trousseau de ce Mac.
-          </Discret>
-          <Champ nom="client_id" libelle="ID client" requis />
-          <Champ nom="client_secret" libelle="Code secret du client" type="password" requis />
-          <Champ nom="agendas" libelle="Autres agendas à lire, par leur identifiant (facultatif)" />
+      <Bloc titre="Mesuré par tes sorties">
+        <Donnees
+          valeurs={[
+            ["Plus longue sortie", ou(m.plus_longue, (s) => `${km(s.valeur)}, ${date(s.jour)}`)],
+            ["Volume habituel", ou(m.volume_semaine_m, (v) => `${km(v)} par semaine, sur 28 jours`)],
+            ["FC la plus haute", ou(m.fc_haute, (s) => `${Math.round(s.valeur)} bpm, ${date(s.jour)}`)],
+          ]}
+        />
+        <Discret>Une montre au poignet se trompe parfois : cette FC ne remplace pas ta FC maximale.</Discret>
+      </Bloc>
+      <Bloc titre="Mon profil">
+        <Discret>
+          Tout est facultatif. Tes réponses restent sur ce Mac et dans ta sauvegarde chiffrée. Elles ne changent pas
+          encore tes séances.
+        </Discret>
+        <Formulaire envoyer={envoyer} action="Enregistrer mon profil" confirmer>
+          <Ligne>
+            <Champ nom="prenom" libelle="Prénom" valeur={p.prenom} />
+            <Champ
+              nom="naissance"
+              libelle="Année de naissance"
+              type="number"
+              min={1920}
+              max={2020}
+              valeur={p.naissance}
+            />
+          </Ligne>
+          <Discret>Fuseau horaire : celui du Mac, {fuseauActuel()}.</Discret>
+          <Ligne>
+            <Champ
+              nom="fc_max"
+              libelle="FC maximale, en battements par minute"
+              type="number"
+              min={100}
+              max={240}
+              valeur={p.fc_max}
+            />
+            <Choix nom="fc_max_origine" libelle="D'où vient cette FC" valeur={p.fc_max_origine} options={ORIGINES_FC} />
+          </Ligne>
+          <p>Zones de FC : la limite haute des quatre premières. La cinquième va jusqu'à ta FC maximale.</p>
+          <Ligne>
+            {ZONES.map((z) => (
+              <Champ
+                key={z}
+                nom={`zone${z}`}
+                libelle={`Fin de la zone ${z}`}
+                type="number"
+                min={60}
+                max={240}
+                valeur={p.zones?.[z - 1]}
+              />
+            ))}
+          </Ligne>
+          <ZoneTexte nom="blessures" libelle="Blessures passées" valeur={p.blessures} />
+          <Ligne>
+            <Champ nom="allergies" libelle="Allergies" valeur={p.allergies} />
+            <Champ nom="regime" libelle="Régime alimentaire" valeur={p.regime} />
+            <Champ nom="traitements" libelle="Traitements" valeur={p.traitements} />
+          </Ligne>
+          <Ligne>
+            <Champ nom="montre" libelle="Montre" valeur={p.montre} />
+            <Champ nom="ceinture" libelle="Ceinture cardiaque" valeur={p.ceinture} />
+            <Champ nom="renforcement" libelle="Matériel de renforcement" valeur={p.renforcement} />
+          </Ligne>
+          <ZoneTexte nom="boucles" libelle="Boucles habituelles" valeur={p.boucles} />
         </Formulaire>
-      )}
+      </Bloc>
     </>
   );
 }
-
-function etatDe(c: Connexion): string {
-  if (c.etat === "absente") return "pas connecté.";
-  if (c.etat === "autorisation_expiree") return "l'accès a expiré. Tes heures déjà lues restent utilisées.";
-  return c.derniere_reussite ? `heures lues ${instant(c.derniere_reussite)}.` : "première lecture en cours.";
-}
-
-function Avis() {
-  const r = useRequete("avis", avis.actifs);
-  const [refus, setRefus] = useState(false);
-  const regler = async (actif: boolean) => setRefus(!(await avis.regler(actif)) && actif);
-  return (
-    <Bloc titre="Notifications">
-      <Selon de={r}>
-        {(actifs) => (
-          <Ligne>
-            <p>
-              {actifs
-                ? "Activées : deux par jour au plus, entre 8 h et 21 h."
-                : "Désactivées. Elles préviennent quand le travail bloque une séance ou quand elle est allégée."}
-            </p>
-            <Bouton onClick={() => regler(!actifs)}>
-              {actifs ? "Désactiver les notifications" : "Activer les notifications"}
-            </Bouton>
-          </Ligne>
-        )}
-      </Selon>
-      {refus && (
-        <Message>macOS n'a pas donné son accord. Autorise Train-it dans Réglages Système, Notifications.</Message>
-      )}
-    </Bloc>
-  );
-}
-
-function Sauvegarde() {
-  const r = useRequete("sauvegarde", sauvegarde.etat);
-  const [phrase, setPhrase] = useState<string | null>(null);
-  const [ailleurs, setAilleurs] = useState(false);
-  const faire = (f: () => Promise<void>) => () => f().then(relireTout);
-  return (
-    <Bloc titre="Sauvegarde chiffrée">
-      <Selon de={r}>
-        {(s) => (
-          <>
-            {!s.active && (
-              <Message>Aucune sauvegarde pour le moment. Si ce Mac est perdu, tes données le sont aussi.</Message>
-            )}
-            {s.active && (
-              <p>{s.derniere ? `Dernière sauvegarde ${instant(s.derniere)}.` : "Première sauvegarde en cours."}</p>
-            )}
-            {s.dernier_essai && <Discret>Dernier essai de restauration réussi {instant(s.dernier_essai)}.</Discret>}
-            <Discret>
-              {s.dossier ? `Dossier : ${s.dossier}` : "iCloud Drive est introuvable. Choisis un autre dossier."}
-            </Discret>
-            {(!s.dossier || ailleurs) && (
-              <Formulaire
-                action="Utiliser ce dossier"
-                envoyer={async (f) => {
-                  await sauvegarde.choisirDossier(String(f.get("dossier")).trim());
-                  setAilleurs(false);
-                  relireTout();
-                }}
-              >
-                <Champ nom="dossier" libelle="Chemin complet du dossier" requis />
-              </Formulaire>
-            )}
-            {phrase !== null ? (
-              <Activation phrase={phrase} fermer={() => setPhrase(null)} />
-            ) : (
-              <Ligne>
-                {!s.active && s.dossier && (
-                  <Bouton principal onClick={async () => setPhrase(await sauvegarde.phrase())}>
-                    Activer la sauvegarde
-                  </Bouton>
-                )}
-                {s.active && <Bouton onClick={faire(sauvegarde.maintenant)}>Sauvegarder maintenant</Bouton>}
-                {s.active && <Bouton onClick={faire(sauvegarde.essayer)}>Essayer une restauration</Bouton>}
-                {s.dossier && !ailleurs && <Bouton onClick={() => setAilleurs(true)}>Changer de dossier</Bouton>}
-              </Ligne>
-            )}
-          </>
-        )}
-      </Selon>
-      <details>
-        <summary>Restaurer une sauvegarde</summary>
-        <Restauration />
-      </details>
-    </Bloc>
-  );
-}
-
-function Activation({ phrase, fermer }: { phrase: string; fermer: () => void }) {
-  const [notee, setNotee] = useState(false);
-  if (!notee) {
-    return (
-      <>
-        <p>
-          Note ces douze mots sur papier, dans l'ordre. Sans eux, la sauvegarde est illisible et personne ne peut la
-          récupérer.
-        </p>
-        <p className="phrase">{phrase}</p>
-        <Ligne>
-          <Bouton principal onClick={() => setNotee(true)}>
-            C'est noté
-          </Bouton>
-          <Bouton onClick={fermer}>Annuler</Bouton>
-        </Ligne>
-      </>
-    );
-  }
-  return (
-    <Formulaire
-      action="Activer"
-      annuler={fermer}
-      envoyer={async (f) => {
-        const saisie = String(f.get("phrase"));
-        // Une autre phrase valable serait acceptée par Rust, mais ce n'est pas celle qui est notée.
-        if (normaliser(saisie) !== normaliser(phrase)) throw { code: "phrase_invalide" };
-        await sauvegarde.activer(saisie);
-        fermer();
-        relireTout();
-      }}
-    >
-      <Champ nom="phrase" libelle="Recopie les douze mots depuis ton papier" requis />
-    </Formulaire>
-  );
-}
-
-const normaliser = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim().split(/\s+/).join(" ");
