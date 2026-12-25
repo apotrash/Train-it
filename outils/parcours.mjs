@@ -5,7 +5,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +18,7 @@ const CAPTURES = join(RACINE, "captures");
 const PORT = 4455;
 const donnees = mkdtempSync(join(tmpdir(), "train-it-"));
 const cloud = mkdtempSync(join(tmpdir(), "train-it-cloud-"));
+const maison = mkdtempSync(join(tmpdir(), "train-it-maison-"));
 mkdirSync(CAPTURES, { recursive: true });
 
 const pilote = spawn(
@@ -28,7 +29,13 @@ const pilote = spawn(
     detached: true,
     // Autorise le pilotage de la fenêtre, comme le fait tauri-driver.
     // Langue système inhabituelle, voulue : elle a déjà vidé l'écran d'une sortie.
-    env: { ...process.env, LC_ALL: "C.UTF-8", TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" },
+    env: {
+      ...process.env,
+      HOME: maison,
+      LC_ALL: "C.UTF-8",
+      TAURI_AUTOMATION: "true",
+      TAURI_WEBVIEW_AUTOMATION: "true",
+    },
   },
 );
 process.once("SIGTERM", () => {
@@ -408,6 +415,32 @@ try {
   await cliquer("Restaurer");
   await voir("dans 200 jours");
   etape("base abîmée réparée depuis la sauvegarde");
+
+  await cliquer("Réglages");
+  await cliquer("Données et sauvegarde");
+  await cliquer("Exporter mes données");
+  await voir("Export terminé");
+  const [exporte] = readdirSync(join(maison, "Downloads"));
+  const lu = JSON.parse(readFileSync(join(maison, "Downloads", exporte, "donnees.json"), "utf8"));
+  exiger(lu.sorties.length === 1 && lu.courses.length === 1, "L'export doit contenir la sortie et la course.");
+  exiger(
+    readdirSync(join(maison, "Downloads", exporte, "originaux")).length === 2,
+    "L'export doit avoir les fichiers.",
+  );
+  await js("document.querySelector('[name=sauvegardes]').closest('details').open = true");
+  await capture("8-donnees");
+  await remplir({ confirmation: "non" });
+  await cliquer("Tout effacer");
+  await voir("Écris le mot supprimer");
+  await js("document.querySelector('[name=sauvegardes]').click()");
+  await remplir({ confirmation: "supprimer" });
+  await cliquer("Tout effacer");
+  await voir("Tes données sont effacées de ce Mac.");
+  exiger(!readdirSync(donnees).includes("originaux"), "Les fichiers reçus doivent être effacés.");
+  exiger(readdirSync(join(cloud, "Train-it")).length === 0, "Les sauvegardes doivent être effacées.");
+  await cliquer("Repartir de zéro");
+  await voir("Pas de séance prévue aujourd'hui.");
+  etape("export complet, puis tout effacé après confirmation");
   await fermer();
 } catch (e) {
   console.error(`ÉCHEC ${e.message}`);

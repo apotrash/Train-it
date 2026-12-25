@@ -120,6 +120,36 @@ pub fn activer(b: &Base, coffre: &dyn Coffre, phrase: &str) -> Res<()> {
     b.regler_local(DESTINATAIRE, &i.to_public().to_string())
 }
 
+pub fn oublier_cle(coffre: &dyn Coffre) -> Res<()> {
+    coffre.effacer(CLE_COFFRE)
+}
+
+/// Efface les copies faites par Train-it, et rien d'autre dans ce dossier.
+pub fn effacer_copies(b: &Base) -> Res<()> {
+    let dossier = dossier(b)?.ok_or_else(|| Erreur::DossierAbsent("iCloud Drive".into()))?;
+    if !dossier.parent().is_some_and(Path::is_dir) {
+        return Err(Erreur::DossierAbsent(dossier.display().to_string()));
+    }
+    if !dossier.is_dir() {
+        return Ok(());
+    }
+    for c in copies(&dossier)? {
+        std::fs::remove_file(c.fichier)?;
+    }
+    let originaux = dossier.join("originaux");
+    if originaux.is_dir() {
+        for f in std::fs::read_dir(&originaux)? {
+            let f = f?.path();
+            if f.extension().is_some_and(|e| e == "age") {
+                std::fs::remove_file(f)?;
+            }
+        }
+        // Reste en place s'il contient autre chose.
+        let _ = std::fs::remove_dir(&originaux);
+    }
+    Ok(())
+}
+
 fn destinataire(b: &Base) -> Res<age::x25519::Recipient> {
     let r = b.reglage_local(DESTINATAIRE)?.ok_or(Erreur::SauvegardeInactive)?;
     age::x25519::Recipient::from_str(&r).map_err(|e| Erreur::SauvegardeIllisible(e.into()))

@@ -6,6 +6,13 @@ Chaque jour, une copie chiffrée de la base et des fichiers de la montre va dans
 - Tous les 30 jours, la dernière copie est vraiment déchiffrée et ouverte.
 - Restaurer met l'ancienne base de côté dans le dossier de l'app.
 
+## Exporter ou tout effacer
+
+Dans Réglages, Données et sauvegarde.
+
+- L'export crée dans Téléchargements un dossier avec `donnees.json` et les fichiers d'origine. Rien n'y est chiffré. Les mesures seconde par seconde sont dans les fichiers FIT.
+- Tout effacer retire la base, ses anciennes copies, les fichiers reçus et les clés du trousseau. Les sauvegardes ne partent que si la case est cochée. Les autres fichiers du dossier de sauvegarde restent.
+
 ## Relire une sauvegarde sans Train-it
 
 Les fichiers suivent le format ouvert [age](https://age-encryption.org), puis zstd. La clé se retrouve depuis la phrase :

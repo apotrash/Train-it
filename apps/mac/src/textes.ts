@@ -89,6 +89,7 @@ const ERREURS: Record<string, string> = {
   heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
   zones_incompletes: "Remplis les quatre limites de zone, ou laisse-les toutes vides.",
   zones_desordonnees: "Chaque limite de zone doit dépasser la précédente et rester sous ta FC maximale.",
+  confirmation_absente: "Écris le mot supprimer pour confirmer.",
   phrase_invalide: "Cette phrase ne correspond pas. Vérifie les douze mots et leur ordre.",
   dossier_absent: "Le dossier de sauvegarde est introuvable.",
   sauvegarde_illisible: "Cette sauvegarde est abîmée. Essaie une date plus ancienne.",
