@@ -4,7 +4,7 @@ import { Aujourdhui } from "./ecrans/Aujourdhui.tsx";
 import { Courses } from "./ecrans/Courses.tsx";
 import { Moi } from "./ecrans/Moi.tsx";
 import { Planning } from "./ecrans/Planning.tsx";
-import { Reglages } from "./ecrans/Reglages.tsx";
+import { type PageReglages, Reglages } from "./ecrans/Reglages.tsx";
 import { Secours } from "./ecrans/Restauration.tsx";
 import { Sorties } from "./ecrans/Sorties.tsx";
 import { useAvis } from "./systeme/avis.ts";
@@ -37,6 +37,7 @@ function useJour() {
 export function App() {
   const jour = useJour();
   const [rubrique, setRubrique] = useState<Rubrique>("Aujourd'hui");
+  const [pageReglages, setPageReglages] = useState<PageReglages>();
   const [sortie, setSortie] = useState<string | null>(null);
   const [resultats, setResultats] = useState<Resultat[]>([]);
   const [survol, setSurvol] = useState(false);
@@ -48,8 +49,9 @@ export function App() {
 
   const courses = useRequete("courses:signales", () => lire.courses(base));
   const signales = courses.etat === "pret" ? courses.donnees.reduce((n, c) => n + c.changements.length, 0) : 0;
-  const aller = (r: Rubrique) => {
+  const aller = (r: Rubrique, page?: PageReglages) => {
     setRubrique(r);
+    setPageReglages(page);
     setSortie(null);
     setResultats([]);
   };
@@ -80,6 +82,7 @@ export function App() {
       if (!e.metaKey || !r) return;
       e.preventDefault();
       setRubrique(r);
+      setPageReglages(undefined);
       setSortie(null);
     };
     window.addEventListener("keydown", clavier);
@@ -140,14 +143,14 @@ export function App() {
       </nav>
       <main className="page">
         <Garde key={rubrique} secours={<Message>Cette page ne peut pas s'afficher.</Message>}>
-          {rubrique === "Aujourd'hui" && <Aujourdhui jour={jour} ouvrirSortie={ouvrirSortie} />}
+          {rubrique === "Aujourd'hui" && <Aujourdhui jour={jour} ouvrirSortie={ouvrirSortie} aller={aller} />}
           {rubrique === "Planning" && <Planning jour={jour} />}
           {rubrique === "Sorties" && (
             <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
           )}
           {rubrique === "Courses" && <Courses jour={jour} />}
           {rubrique === "Moi" && <Moi jour={jour} />}
-          {rubrique === "Réglages" && <Reglages jour={jour} />}
+          {rubrique === "Réglages" && <Reglages jour={jour} premiere={pageReglages} />}
         </Garde>
       </main>
       {survol && <div className="depot">Dépose tes fichiers FIT</div>}

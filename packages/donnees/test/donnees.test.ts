@@ -2,6 +2,7 @@ import { ajouterJours, instantLocal, mesuresVides, type Seance, VERSIONS } from 
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   ajustementEnCours,
+  ajustementsPasses,
   ajuster,
   alertesSeance,
   allegementsDuJour,
@@ -30,6 +31,7 @@ import {
   reprendre,
   retablir,
   type SortieAImporter,
+  saison,
   seancesBloquees,
   supprimer,
 } from "../src/index.ts";
@@ -383,5 +385,36 @@ describe("profil", () => {
     });
     await b.ecrire([sortie(ajouterJours(JOUR, -40), 5000), sortie(ajouterJours(JOUR, -10), 12_000)]);
     expect((await profil(b, JOUR)).mesures.volume_semaine_m).toBe(5000);
+  });
+});
+
+describe("saison et changements", () => {
+  it("rend les phases jusqu'à la course principale, avec les courses d'étape", async () => {
+    expect(await saison(b, JOUR)).toBeNull();
+    await enregistrerCourse(b, { nom: "But", jour: ajouterJours(JOUR, 280), role: "principale" });
+    await enregistrerCourse(b, { nom: "Étape", jour: ajouterJours(JOUR, 100), role: "etape" });
+    await regler(b, "plan.depart", ajouterJours(JOUR, -7));
+    const s = (await saison(b, JOUR))!;
+    expect(s.commencee).toBe(true);
+    expect(s.phases.map((p) => p.nom)).toEqual(["base", "developpement", "specifique", "affutage"]);
+    expect(s.phases[0]!.debut).toBe(ajouterJours(JOUR, -7));
+    expect(s.phases.at(-1)!.fin).toBe(ajouterJours(JOUR, 279));
+    expect(s.phases.flatMap((p) => p.courses.map((c) => c.nom))).toEqual(["Étape"]);
+  });
+
+  it("garde la trace d'un allègement et ne propose de défaire que le dernier, tant que la séance est à venir", async () => {
+    const id = await enregistrerSeance(b, { jour: JOUR, type: "cotes", titre: "Côtes", duree_s: 3600 });
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: null }, { fatigue: 8 });
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: null }, { fatigue: 8, douleur: 2 });
+    const liste = await ajustementsPasses(b, JOUR);
+    expect(liste.map((a) => [a.decision, a.annulable])).toEqual([
+      ["appliquee", true],
+      ["defaite", false],
+    ]);
+    expect(liste[0]!.avant.titre ?? liste[0]!.seance.titre).toBe("Côtes");
+    expect((await ajustementsPasses(b, ajouterJours(JOUR, 1)))[0]!.annulable).toBe(false);
+    await defaireAjustement(b, liste[0]!);
+    expect((await ajustementsPasses(b, JOUR))[0]!.decision).toBe("refusee");
+    expect((await lire.seance(b, id))!.titre).toBe("Côtes");
   });
 });

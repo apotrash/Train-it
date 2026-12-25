@@ -14,8 +14,10 @@ import { base, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES, texteBloc } from "../textes.ts";
 import { Bloc, Bouton, Discret, Liste, Message, Page, Selon } from "../ui/index.tsx";
+import { AVoir } from "./AVoir.tsx";
 import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
+import type { Aller } from "./Reglages.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
 
 async function tableau(jour: Jour) {
@@ -46,7 +48,8 @@ async function tableau(jour: Jour) {
   };
 }
 
-export function Aujourdhui({ jour, ouvrirSortie }: { jour: Jour; ouvrirSortie: (id: string) => void }) {
+type Props = { jour: Jour; ouvrirSortie: (id: string) => void; aller: Aller };
+export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
   const r = useRequete(`aujourdhui:${jour}`, () => tableau(jour));
   const pret = r.etat !== "chargement";
   const seances = r.etat === "pret" ? r.donnees.seances : null;
@@ -72,6 +75,7 @@ export function Aujourdhui({ jour, ouvrirSortie }: { jour: Jour; ouvrirSortie: (
             {d.blocages.map((b) => (
               <SeanceBloquee key={b.seance.id} b={b} />
             ))}
+            <AVoir jour={jour} aller={aller} />
             <Bloc titre="Ton état">
               <p>{ETATS[d.etat.couleur]}</p>
               {d.etat.motifs.length > 0 && <p>Raison : {d.etat.motifs.map((m) => MOTIFS[m]).join(", ")}.</p>}
