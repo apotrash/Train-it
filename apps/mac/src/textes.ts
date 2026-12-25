@@ -93,6 +93,7 @@ export const ORIGINES_FC: Record<OrigineFc, string> = {
   montre: "Estimée par ma montre",
   formule: "Estimée par une formule",
 };
+export const APPARENCES = { mac: "Comme le Mac", clair: "Clair", sombre: "Sombre" };
 export const PAUSES: Record<RaisonPause, string> = {
   maladie: "Maladie",
   blessure: "Blessure",

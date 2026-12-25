@@ -1,3 +1,4 @@
+export * from "./accueil.ts";
 export * from "./actions.ts";
 export * from "./base.ts";
 export { decoder, encoder } from "./courbes.ts";

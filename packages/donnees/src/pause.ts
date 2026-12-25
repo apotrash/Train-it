@@ -1,6 +1,14 @@
 /** Mettre le plan en pause et le reprendre. */
-import { enPause, type Jour, type Pause, type RaisonPause } from "@train-it/domaine";
-import { reglerTout } from "./actions.ts";
+import {
+  type Arret,
+  ajouterJours,
+  arretConstate,
+  enPause,
+  type Jour,
+  type Pause,
+  type RaisonPause,
+} from "@train-it/domaine";
+import { regler, reglerTout } from "./actions.ts";
 import type { Base, Operation } from "./base.ts";
 import * as lire from "./lectures.ts";
 
@@ -35,3 +43,27 @@ export async function annulerPause(b: Base): Promise<void> {
   await b.ecrire(p.retirees.map((id): Operation => ({ action: "retablir", table: "seances", id })));
   await reglerTout(b, { [CLE]: connues.filter((x) => x !== p) });
 }
+
+const ECARTE = "plan.arret_ecarte";
+/** Assez long pour que le début d'un arrêt ne glisse pas avec la fenêtre. */
+const FENETRE_J = 365;
+
+/** Arrêt à expliquer, ou `null` s'il n'y en a pas ou si la personne a déjà répondu. */
+export async function arretAExpliquer(b: Base, jour: Jour): Promise<Arret | null> {
+  const [seances, sorties, connues, ecarte] = await Promise.all([
+    lire.seancesEntre(b, ajouterJours(jour, -FENETRE_J), jour),
+    lire.sorties(b, 20),
+    pauses(b),
+    lire.reglage<Jour | null>(b, ECARTE, null),
+  ]);
+  const a = arretConstate(seances, sorties, connues, jour);
+  return a && a.debut !== ecarte ? a : null;
+}
+
+/** L'arrêt devient une pause déjà finie : les prochaines semaines proposées repartent plus bas. */
+export async function declarerArret(b: Base, a: Arret, jour: Jour, raison: RaisonPause): Promise<void> {
+  await regler(b, CLE, [...(await pauses(b)), { debut: a.debut, reprise: jour, raison, retirees: [] }]);
+}
+
+/** La personne a couru sans que l'app le sache : rien ne change, et la question ne revient pas. */
+export const ecarterArret = (b: Base, a: Arret) => regler(b, ECARTE, a.debut);

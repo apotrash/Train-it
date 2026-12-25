@@ -6,16 +6,22 @@ import {
   ajuster,
   alertesSeance,
   allegementsDuJour,
+  allerAEtape,
   annulerPause,
+  arretAExpliquer,
   CADRE_NEUTRE,
   choisirCreneau,
+  declarerArret,
   decoder,
   defaireAjustement,
   deplacer,
+  ecarterArret,
   encoder,
   enregistrerCourse,
   enregistrerProfil,
   enregistrerSeance,
+  etapeAccueil,
+  finirAccueil,
   garderSemaine,
   importerSortie,
   lire,
@@ -293,6 +299,22 @@ describe("semaine", () => {
     expect(p).toMatchObject({ possible: true });
     expect(p?.possible && p.explications).toContainEqual({ sujet: "reprise", rang: 1, total: 3, jours: 14 });
   });
+  it("demande la raison d'un arrêt que personne n'a déclaré, une seule fois", async () => {
+    await seance({ jour: LUNDI, etat: "manquee" });
+    const retour = ajouterJours(LUNDI, 9);
+    const a = (await arretAExpliquer(b, retour))!;
+    expect(a).toEqual({ debut: LUNDI, jours: 9, manquees: 1 });
+    await ecarterArret(b, a);
+    expect(await arretAExpliquer(b, retour)).toBeNull();
+
+    await seance({ jour: ajouterJours(LUNDI, -7), etat: "manquee" });
+    const plusTot = (await arretAExpliquer(b, retour))!;
+    await declarerArret(b, plusTot, retour, "maladie");
+    expect(await arretAExpliquer(b, retour)).toBeNull();
+    expect(await pauses(b)).toEqual([
+      { debut: ajouterJours(LUNDI, -7), reprise: retour, raison: "maladie", retirees: [] },
+    ]);
+  });
   it("refuse un déplacement qui rapproche deux séances dures, et garde l'heure locale", async () => {
     await garder();
     const cotes = (await semaine()).find((s) => s.type === "cotes")!;
@@ -416,5 +438,20 @@ describe("saison et changements", () => {
     await defaireAjustement(b, liste[0]!);
     expect((await ajustementsPasses(b, JOUR))[0]!.decision).toBe("refusee");
     expect((await lire.seance(b, id))!.titre).toBe("Côtes");
+  });
+});
+
+describe("première ouverture", () => {
+  it("se reprend à la même étape, puis ne revient plus", async () => {
+    expect(await etapeAccueil(b)).toBe(0);
+    await allerAEtape(b, 3);
+    await seance();
+    expect(await etapeAccueil(b)).toBe(3);
+    await finirAccueil(b);
+    expect(await etapeAccueil(b)).toBeNull();
+  });
+  it("ne s'impose pas à une base qui a déjà servi", async () => {
+    await seance();
+    expect(await etapeAccueil(b)).toBeNull();
   });
 });

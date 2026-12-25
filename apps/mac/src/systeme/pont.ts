@@ -65,6 +65,8 @@ export const avis = {
     invoke<boolean>("avis_envoyer", { ...a, vu }),
 };
 
+export type Apparence = "mac" | "clair" | "sombre";
+
 export const systeme = {
   connexions: () => invoke<Connexion[]>("connexions"),
   synchroniser: () => invoke<void>("synchroniser"),
@@ -76,6 +78,7 @@ export const systeme = {
   reglerDemarrageAuto: (actif: boolean) => invoke<void>("regler_demarrage_auto", { actif }),
   /** Montre la fenêtre et rend le temps d'ouverture en millisecondes. */
   pret: () => invoke<number>("pret"),
+  apparence: (choix: Apparence) => invoke<void>("apparence", { choix }),
   resumeDuJour: (texte: string) => invoke<void>("resume_du_jour", { texte }),
 };
 
