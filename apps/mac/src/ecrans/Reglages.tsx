@@ -7,6 +7,7 @@ import { Bloc, Bouton, Discret, Ligne, Message, Onglets, Page, Selon } from "../
 import { CleClaude } from "./CleClaude.tsx";
 import { Connexions } from "./Connexions.tsx";
 import { Disponibilites } from "./Disponibilites.tsx";
+import { MesDonnees } from "./MesDonnees.tsx";
 import { Sauvegarde } from "./Sauvegarde.tsx";
 
 const PAGES = [
@@ -29,7 +30,12 @@ export function Reglages({ jour }: { jour: Jour }) {
       {page === "Entraînement" && <Seuils />}
       {page === "Notifications" && <Avis />}
       {page === "Textes de l'IA" && <CleClaude />}
-      {page === "Données et sauvegarde" && <Sauvegarde />}
+      {page === "Données et sauvegarde" && (
+        <>
+          <Sauvegarde />
+          <MesDonnees />
+        </>
+      )}
       {page === "À propos" && <APropos />}
     </Page>
   );

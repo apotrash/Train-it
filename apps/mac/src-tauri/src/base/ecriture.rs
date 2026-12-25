@@ -12,7 +12,8 @@ use serde::Deserialize;
 use serde_json::{Map, Value};
 use std::collections::BTreeSet;
 
-const TABLES: &[&str] = &[
+/// Les données suivies.
+pub const TABLES: &[&str] = &[
     "profils",
     "reglages",
     "courses",

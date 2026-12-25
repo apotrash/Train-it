@@ -3,7 +3,7 @@
 mod ecriture;
 pub mod evolutions;
 
-pub use ecriture::{Operation, ecrire};
+pub use ecriture::{Operation, TABLES, ecrire};
 
 use crate::erreur::{Erreur, Res};
 use crate::temps;
@@ -100,6 +100,27 @@ impl Base {
             Ok(_) => Ok(cote),
             Err(e) => Err(Erreur::BaseIndisponible(e.clone())),
         }
+    }
+
+    /// Efface la base, ses anciennes copies et les fichiers reçus, puis repart d'une base neuve.
+    pub fn vider(&self) -> Res<()> {
+        let mut c = verrou(&self.connexions);
+        *c = Err("suppression en cours".into());
+        let effacer = || -> std::io::Result<()> {
+            for f in std::fs::read_dir(&self.dossier)? {
+                let f = f?;
+                let nom = f.file_name().to_string_lossy().into_owned();
+                if ["originaux", "avant-evolution"].contains(&nom.as_str()) {
+                    std::fs::remove_dir_all(f.path())?;
+                } else if nom == "memoire.csv" || nom.contains(".db") {
+                    std::fs::remove_file(f.path())?;
+                }
+            }
+            Ok(())
+        };
+        let r = effacer();
+        *c = connecter(&self.dossier).map_err(|e| e.to_string());
+        Ok(r?)
     }
 
     pub fn reglage_local(&self, cle: &str) -> Res<Option<String>> {

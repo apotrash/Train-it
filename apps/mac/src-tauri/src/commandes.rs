@@ -3,6 +3,7 @@
 use crate::{
     Etat, agenda, avis,
     base::{self, Operation},
+    donnees,
     erreur::{Erreur, Res},
     ia, originaux, sauvegarde, synchro, systeme,
 };
@@ -93,6 +94,26 @@ pub fn sauvegarde_restaurer(app: AppHandle, e: E, fichier: String, phrase: Strin
     sauvegarde::restaurer(&e.base, e.coffre.as_ref(), Path::new(&fichier), &phrase)?;
     let _ = app.emit(MODIFIEES, ());
     Ok(())
+}
+
+/// Rend le dossier créé dans Téléchargements, montré dans le Finder.
+#[tauri::command(async)]
+pub fn donnees_exporter(e: E) -> Res<String> {
+    let d = donnees::exporter(&e.base, &donnees::telechargements()?, Local::now())?;
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&d).status();
+    Ok(d.display().to_string())
+}
+
+/// Rend faux si Google n'a pas pu être prévenu.
+#[tauri::command]
+pub async fn donnees_supprimer(app: AppHandle, sauvegardes: bool) -> Res<bool> {
+    en_fond(app, move |e| {
+        // Une synchronisation ou une sauvegarde en cours réécrirait ce qui vient d'être effacé.
+        let _passage = e.passage.lock().unwrap_or_else(|p| p.into_inner());
+        donnees::supprimer(&e.base, e.coffre.as_ref(), &e.agenda, sauvegardes)
+    })
+    .await
 }
 
 /// Services pris en charge par cette version, connectés ou non.

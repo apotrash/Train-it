@@ -3,6 +3,7 @@ mod avis;
 mod base;
 mod coffre;
 mod commandes;
+mod donnees;
 mod erreur;
 mod ia;
 mod originaux;
@@ -36,6 +37,8 @@ pub struct Etat {
     ligne_menu: Mutex<Option<MenuItem<tauri::Wry>>>,
     demande: Mutex<bool>,
     signal: Condvar,
+    /// Tenu pendant chaque passage de la boucle.
+    passage: Mutex<()>,
     /// Un seul appel à l'IA à la fois : le plafond est ainsi vérifié sur des dépenses à jour.
     ia: tauri::async_runtime::Mutex<()>,
 }
@@ -88,6 +91,8 @@ pub fn lancer() {
             commandes::sauvegarde_essayer,
             commandes::sauvegarde_copies,
             commandes::sauvegarde_restaurer,
+            commandes::donnees_exporter,
+            commandes::donnees_supprimer,
             commandes::connexions,
             commandes::synchroniser,
             commandes::agenda_connecter,
@@ -127,6 +132,7 @@ pub fn lancer() {
                 ligne_menu: Mutex::new(None),
                 demande: Mutex::new(false),
                 signal: Condvar::new(),
+                passage: Mutex::new(()),
                 ia: tauri::async_runtime::Mutex::new(()),
             };
             app.manage(etat);
@@ -218,12 +224,14 @@ fn boucle(app: &AppHandle) {
             releve = Instant::now();
             let _ = systeme::relever_memoire(e.base.dossier());
         }
+        let passage = e.passage.lock().unwrap_or_else(|p| p.into_inner());
         match synchro::passer(&e.base, &e.connecteurs, Utc::now(), raison) {
             Ok(faits) if !faits.is_empty() => drop(app.emit(commandes::MODIFIEES, ())),
             Ok(_) => {}
             Err(x) => eprintln!("synchronisation : {x}"),
         }
         sauvegarde_du_jour(app, &e);
+        drop(passage);
         let mur = SystemTime::now();
         let demande = e.attendre();
         raison = if demande {

@@ -32,6 +32,13 @@ export const sauvegarde = {
   restaurer: (fichier: string, phrase: string) => invoke<void>("sauvegarde_restaurer", { fichier, phrase }),
 };
 
+export const donnees = {
+  /** Rend le chemin du dossier créé dans Téléchargements. */
+  exporter: () => invoke<string>("donnees_exporter"),
+  /** Sans retour possible. Rend faux si Google n'a pas pu être prévenu. */
+  supprimer: (sauvegardes: boolean) => invoke<boolean>("donnees_supprimer", { sauvegardes }),
+};
+
 export type Connexion = {
   service: string;
   etat: "absente" | "active" | "autorisation_expiree" | "en_erreur";
