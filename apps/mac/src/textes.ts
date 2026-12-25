@@ -147,6 +147,15 @@ export function texteAlerteCourse(a: AlerteCourse): string {
     : `Distance ambitieuse pour le moment. Au rythme de progression prudent, ta plus longue sortie atteindrait environ ${km(a.atteignable_m)} d'ici là.`;
 }
 
+const nu = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+/** Vrai si chaque mot demandé figure dans le texte, sans tenir compte des accents ni des majuscules. */
+export const correspond = (texte: string, demande: string): boolean => {
+  const t = nu(texte);
+  return nu(demande)
+    .split(/\s+/)
+    .every((m) => t.includes(m));
+};
+
 const nombre = (v: number, decimales = 0) =>
   v.toLocaleString("fr-FR", { minimumFractionDigits: decimales, maximumFractionDigits: decimales });
 

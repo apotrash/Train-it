@@ -82,10 +82,10 @@ async function planning(semaine: Jour) {
 
 const VUES = ["Semaine", "Saison", "Changements"] as const;
 
-export function Planning({ jour }: { jour: Jour }) {
+export function Planning({ jour, premiere = jour }: { jour: Jour; premiere?: Jour }) {
   const [vue, setVue] = useState<(typeof VUES)[number]>("Semaine");
   const onglets = <Onglets noms={VUES} actuel={vue} choisir={setVue} />;
-  if (vue === "Semaine") return <VueSemaine jour={jour} onglets={onglets} />;
+  if (vue === "Semaine") return <VueSemaine jour={jour} premiere={premiere} onglets={onglets} />;
   return (
     <Page titre="Planning">
       {onglets}
@@ -94,8 +94,9 @@ export function Planning({ jour }: { jour: Jour }) {
   );
 }
 
-function VueSemaine({ jour, onglets }: { jour: Jour; onglets: ReactNode }) {
-  const [semaine, setSemaine] = useState(lundi(jour));
+type PropsSemaine = { jour: Jour; premiere: Jour; onglets: ReactNode };
+function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
+  const [semaine, setSemaine] = useState(lundi(premiere));
   const [ajout, setAjout] = useState(false);
   const [reglage, setReglage] = useState(false);
   const [arret, setArret] = useState(false);

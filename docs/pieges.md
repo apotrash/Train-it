@@ -20,3 +20,4 @@
 | Avec les outils web récents, l'IA filtre les pages avant de les rendre                      | `allowed_callers: direct`, sinon les extraits ne peuvent plus être contrôlés            |
 | Un client `reqwest` bloquant s'arrête s'il est créé dans une commande `async`               | Passer par `en_fond` (`commandes.rs`)                                                   |
 | Google supprime un client inutilisé pendant six mois                                        | Une lecture par heure suffit ; sinon en créer un nouveau                                |
+| `verifier` et la construction de l'app écrivent la même interface dans `dist`, et échouent s'ils tournent ensemble | Les lancer l'un après l'autre |

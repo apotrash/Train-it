@@ -2,7 +2,7 @@
  * Pièces provisoires de l'interface, sans parti pris visuel.
  * Les écrans n'utilisent que ces exports : remplacer ce dossier suffit pour poser le design system.
  */
-import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { codeErreur } from "../systeme/pont.ts";
 import type { Requete } from "../systeme/requetes.ts";
 import { texteErreur } from "../textes.ts";
@@ -214,6 +214,28 @@ export function Liste<T extends { id: string }>({
         <li key={e.id}>{rendu(e)}</li>
       ))}
     </ul>
+  );
+}
+
+type PropsRecherche = { libelle: string; valeur: string; changer: (v: string) => void };
+/** Réagit à chaque lettre. Le curseur y est placé dès l'ouverture. */
+export function Recherche({ libelle, valeur, changer }: PropsRecherche) {
+  const id = useId();
+  const champ = useRef<HTMLInputElement>(null);
+  useEffect(() => champ.current?.focus(), []);
+  return (
+    <label className="champ" htmlFor={id}>
+      {libelle}
+      <input
+        ref={champ}
+        id={id}
+        name="recherche"
+        type="search"
+        autoComplete="off"
+        value={valeur}
+        onChange={(e) => changer(e.target.value)}
+      />
+    </label>
   );
 }
 

@@ -403,6 +403,26 @@ try {
   await cliquer("Garder cette semaine");
   etape("plan en pause, annulé, repris avec une semaine plus légère");
 
+  await cliquer("Recherche et aide");
+  await voir("Dérive cardiaque");
+  // Un champ suivi par React ne voit une saisie que par l'écriture native, suivie de son évènement.
+  const chercher = (texte) =>
+    js(
+      `const c=document.querySelector('[name=recherche]');
+       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,"value").set.call(c,arguments[0]);
+       c.dispatchEvent(new Event("input",{bubbles:true}))`,
+      texte,
+    );
+  await chercher("zzz");
+  await voir("Rien ne correspond.");
+  await chercher("FICTIF juillet derive");
+  await voir("Rien ne correspond.");
+  await chercher("trail fictif");
+  await capture("9-recherche");
+  await js("document.querySelector('.liste .lien').click()");
+  await voir("Voir la fiche");
+  etape("recherche sans accents ni majuscules, lexique, ouverture du résultat");
+
   await fermer();
   await ouvrir();
   await voir("dans 200 jours");
