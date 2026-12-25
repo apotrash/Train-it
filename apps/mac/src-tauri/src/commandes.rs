@@ -1,7 +1,7 @@
 //! Les seules demandes que l'interface peut adresser à Rust.
 
 use crate::{
-    Etat,
+    Etat, agenda,
     base::{self, Operation},
     erreur::{Erreur, Res},
     originaux, sauvegarde, synchro, systeme,
@@ -113,6 +113,39 @@ pub fn connexions(e: E) -> Res<Vec<synchro::Connexion>> {
 #[tauri::command]
 pub fn synchroniser(e: E) {
     e.reveiller();
+}
+
+/// Attend que la personne ait répondu dans son navigateur. Sans identifiants, reprend ceux du trousseau.
+#[tauri::command]
+pub async fn agenda_connecter(app: AppHandle, identifiants: Option<agenda::Identifiants>) -> Res<()> {
+    en_fond(app, move |e| {
+        e.agenda.connecter(&e.base, identifiants)?;
+        e.reveiller();
+        Ok(())
+    })
+    .await
+}
+
+#[tauri::command]
+pub fn agenda_abandonner(e: E) {
+    e.agenda.abandonner();
+}
+
+/// Rend faux si Google n'a pas pu être prévenu.
+#[tauri::command]
+pub async fn agenda_deconnecter(app: AppHandle) -> Res<bool> {
+    en_fond(app, |e| e.agenda.deconnecter(&e.base)).await
+}
+
+/// Une attente du réseau ne doit pas occuper les fils qui servent les écrans.
+async fn en_fond<T: Send + 'static>(app: AppHandle, f: impl FnOnce(&Etat) -> Res<T> + Send + 'static) -> Res<T> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let r = f(&app.state::<Etat>());
+        let _ = app.emit(MODIFIEES, ());
+        r
+    })
+    .await
+    .unwrap_or_else(|e| Err(Erreur::ServiceInjoignable(e.to_string())))
 }
 
 #[tauri::command(async)]

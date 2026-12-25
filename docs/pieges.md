@@ -12,4 +12,6 @@
 | Mémoire entre 0,6 et 2 Go sans cause connue (même test)                           | Une seule carte à la fois, cache borné, relevé toutes les 10 minutes dans `memoire.csv` |
 | 120 images par seconde demandent un réglage privé de WebKit                       | Non utilisé : l'app vise 60 images par seconde                                          |
 | Sans certificat, macOS peut redemander l'accès au trousseau après une mise à jour | À vérifier sur Mac ; un certificat local gratuit réglerait la question                  |
+| Un client `reqwest` bloquant s'arrête s'il est créé dans une commande `async`     | Passer par `en_fond` (`commandes.rs`)                                                   |
+| Google supprime un client inutilisé pendant six mois                              | Une lecture par heure suffit ; sinon en créer un nouveau                                |
 | Aucun pilote de test pour WKWebView                                               | Parcours complet sous Linux, ouverture vérifiée sur Mac                                 |

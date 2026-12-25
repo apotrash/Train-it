@@ -1,3 +1,4 @@
+mod agenda;
 mod base;
 mod coffre;
 mod commandes;
@@ -25,7 +26,8 @@ const ENTRE_RELEVES: Duration = Duration::from_secs(600);
 
 pub struct Etat {
     base: Base,
-    coffre: Box<dyn coffre::Coffre>,
+    coffre: Arc<dyn coffre::Coffre>,
+    agenda: Arc<agenda::Agenda>,
     connecteurs: Vec<Arc<dyn Connecteur>>,
     debut: Instant,
     ouverture_ms: Mutex<Option<u64>>,
@@ -84,6 +86,9 @@ pub fn lancer() {
             commandes::sauvegarde_restaurer,
             commandes::connexions,
             commandes::synchroniser,
+            commandes::agenda_connecter,
+            commandes::agenda_abandonner,
+            commandes::agenda_deconnecter,
             commandes::systeme_etat,
             commandes::pret,
             commandes::demarrage_auto,
@@ -96,11 +101,14 @@ pub fn lancer() {
                 Some(d) => d.into(),
                 None => app.path().app_data_dir()?,
             };
+            let coffre = coffre::du_systeme();
+            let agenda = Arc::new(agenda::Agenda::nouveau(coffre.clone(), agenda::Google::choisir()));
             let etat = Etat {
                 base: Base::ouvrir(&dossier)?,
-                coffre: coffre::du_systeme(),
-                // Coros, Withings et l'agenda s'ajoutent ici, un par un.
-                connecteurs: Vec::new(),
+                coffre,
+                // Coros et Withings s'ajouteront ici, un par un.
+                connecteurs: vec![agenda.clone()],
+                agenda,
                 debut,
                 ouverture_ms: Mutex::new(None),
                 ligne_menu: Mutex::new(None),

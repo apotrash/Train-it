@@ -23,6 +23,16 @@ pub enum Erreur {
     SauvegardeIllisible(String),
     #[error("trousseau : {0}")]
     Trousseau(String),
+    #[error("identifiants refusés : {0}")]
+    IdentifiantsRefuses(String),
+    #[error("autorisation refusée : {0}")]
+    AutorisationRefusee(String),
+    #[error("connexion abandonnée")]
+    ConnexionAbandonnee,
+    #[error("aucune réponse dans le délai prévu")]
+    ConnexionExpiree,
+    #[error("service injoignable : {0}")]
+    ServiceInjoignable(String),
     #[error("base : {0}")]
     Sql(rusqlite::Error),
     #[error("fichier : {0}")]
@@ -44,6 +54,11 @@ impl Erreur {
             Self::DossierAbsent(_) => "dossier_absent",
             Self::SauvegardeIllisible(_) => "sauvegarde_illisible",
             Self::Trousseau(_) => "trousseau",
+            Self::IdentifiantsRefuses(_) => "identifiants_refuses",
+            Self::AutorisationRefusee(_) => "autorisation_refusee",
+            Self::ConnexionAbandonnee => "connexion_abandonnee",
+            Self::ConnexionExpiree => "connexion_expiree",
+            Self::ServiceInjoignable(_) => "service_injoignable",
             Self::Sql(_) => "sql",
             Self::Fichier(_) => "fichier",
         }

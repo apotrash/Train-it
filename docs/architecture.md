@@ -22,6 +22,8 @@
 - **Le niveau se déclare une fois**, puis les sorties réelles le remplacent. Sans sortie ni déclaration de moins de 30 jours, l'app demande au lieu de supposer.
 - **Profil, montre et course sont des données**, pas du code.
 
+- **L'agenda ne dit que « occupé ».** L'autorisation demandée à Google ne permet pas de lire un titre, un lieu ou un participant. Un agenda illisible arrête la lecture : le croire vide libérerait des heures de travail. Se déconnecter efface les clés et les heures.
+
 ## Brancher un service
 
 1. Écrire un `Connecteur` dans son propre fichier Rust. Il ne connaît que la base et son service.

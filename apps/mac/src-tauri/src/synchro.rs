@@ -7,8 +7,6 @@ use rusqlite::OptionalExtension;
 use serde::Serialize;
 use std::sync::Arc;
 
-// Les variantes serviront avec le premier connecteur ; les tests les utilisent déjà.
-#[cfg_attr(not(test), expect(dead_code))]
 #[derive(Debug, Clone)]
 pub enum Panne {
     /// Le service ne répond pas : on réessaie, de plus en plus rarement.
@@ -115,11 +113,25 @@ pub fn lire(b: &Base, service: &str) -> Res<Option<Connexion>> {
     })
 }
 
+/// Un service déconnecté pendant l'appel n'a plus de ligne : elle ne doit pas revenir.
 fn noter(b: &Base, c: &Connexion) -> Res<()> {
     b.avec_ecriture(|db| {
         db.execute(
-            "INSERT OR REPLACE INTO connexions VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "UPDATE connexions SET etat = ?2, derniere_reussite = ?3, derniere_tentative = ?4, prochaine = ?5,
+             echecs = ?6, message = ?7 WHERE service = ?1",
             (&c.service, &c.etat, &c.derniere_reussite, &c.derniere_tentative, &c.prochaine, c.echecs, &c.message),
+        )?;
+        Ok(())
+    })
+}
+
+/// La personne vient d'autoriser ce service.
+pub fn autoriser(b: &Base, service: &str) -> Res<()> {
+    b.avec_ecriture(|db| {
+        db.execute(
+            "INSERT INTO connexions (service, etat) VALUES (?, 'active') ON CONFLICT (service)
+             DO UPDATE SET etat = 'active', prochaine = NULL, echecs = 0, message = NULL",
+            [service],
         )?;
         Ok(())
     })
@@ -186,7 +198,7 @@ mod tests {
             Arc::new(Faux("jamais_connecte", Mutex::new(vec![]))),
         ];
         for s in ["a", "b"] {
-            noter(&b, &Connexion { service: s.into(), etat: "active".into(), ..Default::default() }).unwrap();
+            autoriser(&b, s).unwrap();
         }
         assert_eq!(passer(&b, &k, t(0), Raison::Reveil).unwrap(), ["a", "b"]);
         assert!(passer(&b, &k, t(0), Raison::Horaire).unwrap().is_empty());
@@ -207,6 +219,14 @@ mod tests {
         assert!(!est_due(&c, t(600), Raison::Horaire));
         assert!(!est_due(&c, t(600), Raison::Reveil));
         assert!(est_due(&c, t(600), Raison::Demande));
+    }
+
+    #[test]
+    fn un_service_deconnecte_pendant_l_appel_ne_revient_pas() {
+        let d = tempfile::tempdir().unwrap();
+        let b = Base::ouvrir(d.path()).unwrap();
+        noter(&b, &Connexion { service: "a".into(), etat: "active".into(), ..Default::default() }).unwrap();
+        assert_eq!(lire(&b, "a").unwrap(), None);
     }
 
     #[test]
