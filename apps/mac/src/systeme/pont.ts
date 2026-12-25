@@ -49,6 +49,15 @@ export const agenda = {
   deconnecter: () => invoke<boolean>("agenda_deconnecter"),
 };
 
+export const avis = {
+  actifs: () => invoke<boolean>("avis_etat"),
+  /** Rend faux si macOS n'a pas donné son accord. */
+  regler: (actif: boolean) => invoke<boolean>("avis_regler", { actif }),
+  /** `vu` : la personne a la fenêtre sous les yeux, rien ne s'affiche mais l'avis est retenu. */
+  envoyer: (a: { cle: string; titre: string; texte: string }, vu: boolean) =>
+    invoke<boolean>("avis_envoyer", { ...a, vu }),
+};
+
 export const systeme = {
   connexions: () => invoke<Connexion[]>("connexions"),
   synchroniser: () => invoke<void>("synchroniser"),

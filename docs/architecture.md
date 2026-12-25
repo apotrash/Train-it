@@ -25,6 +25,8 @@
 
 - **L'agenda ne dit que « occupé ».** L'autorisation demandée à Google ne permet pas de lire un titre, un lieu ou un participant. Un agenda illisible arrête la lecture : le croire vide libérerait des heures de travail. Se déconnecter efface les clés et les heures.
 
+- **Prévenir peu.** `avis.rs` limite à deux notifications par jour, entre 8 h et 21 h, jamais deux fois la même. Ce qui est vu dans l'app n'est pas renvoyé.
+
 ## Courses et IA
 
 - **L'IA propose, le code contrôle.** `ia/` (Rust) rend les pages lues avec la réponse. `controler` ne garde une information que si son extrait figure dans la page et contient la valeur. Un PDF ne se compare pas mot à mot : ses valeurs sont marquées à vérifier.

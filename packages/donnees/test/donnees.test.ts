@@ -4,6 +4,7 @@ import {
   ajustementEnCours,
   ajuster,
   alertesSeance,
+  allegementsDuJour,
   annulerPause,
   CADRE_NEUTRE,
   choisirCreneau,
@@ -157,6 +158,15 @@ describe("ressenti", () => {
     const s = await importerSortie(b, sortie({ sport: "velo" }), null);
     await noterRessenti(b, "2030-03-09", { jour: JOUR, sortie_id: s.id }, { douleur: 8 });
     expect((await lire.seance(b, id))?.etat).toBe("prevue");
+  });
+  it("rend les allègements du jour encore appliqués, pour prévenir", async () => {
+    const id = await seance();
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: null }, { fatigue: 8 });
+    expect(await allegementsDuJour(b, JOUR)).toMatchObject([
+      { motifs: ["fatigue_forte"], seance: { id, type: "endurance" } },
+    ]);
+    await defaireAjustement(b, (await ajustementEnCours(b, id))!);
+    expect(await allegementsDuJour(b, JOUR)).toEqual([]);
   });
   it("sans rien savoir, garde le plan", async () => {
     const id = await seance();

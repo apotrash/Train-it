@@ -6,6 +6,7 @@ import { Moi } from "./ecrans/Moi.tsx";
 import { Planning } from "./ecrans/Planning.tsx";
 import { Secours } from "./ecrans/Restauration.tsx";
 import { Sorties } from "./ecrans/Sorties.tsx";
+import { useAvis } from "./systeme/avis.ts";
 import { relireLesSites } from "./systeme/courses.ts";
 import { Garde } from "./systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "./systeme/importer.ts";
@@ -41,6 +42,8 @@ export function App() {
   const acces = useRequete("acces", () => base.lire("SELECT 1"));
   const secours =
     acces.etat === "erreur" && ["base_indisponible", "base_plus_recente"].includes(codeErreur(acces.erreur));
+
+  useAvis(acces.etat === "pret");
 
   const courses = useRequete("courses:signales", () => lire.courses(base));
   const signales = courses.etat === "pret" ? courses.donnees.reduce((n, c) => n + c.changements.length, 0) : 0;

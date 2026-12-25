@@ -14,9 +14,12 @@ import {
   type Passage,
   type Proposition,
   type RaisonPause,
+  type Seance,
   type Sport,
   type ValeurCourse,
+  versionCourte,
 } from "@train-it/domaine";
+import type { Blocage } from "@train-it/donnees";
 
 export const TYPES_SEANCE = NOMS_SEANCE;
 export const SPORTS: Record<Sport, string> = {
@@ -211,6 +214,17 @@ export function texteExplication(e: Explication): string {
       return `Faute de place, retiré cette semaine : ${e.types.map((t) => NOMS_SEANCE[t].toLowerCase()).join(", ")}.`;
   }
 }
+type Avis = { cle: string; titre: string; texte: string };
+export const avisBloquee = ({ seance: s, choix: [c] }: Blocage): Avis => ({
+  cle: `bloquee:${s.id}:${s.debut_utc}`,
+  titre: `Le travail bloque : ${s.titre}`,
+  texte: `${dateLongue(s.jour)}. ${c ? `Autre possibilité : ${texteCreneau(c, duree(versionCourte(s).duree_s))}.` : "Aucun autre créneau cette semaine."}`,
+});
+export const avisAllegee = (id: string, s: Seance, motifs: Motif[]): Avis => ({
+  cle: `allegee:${id}`,
+  titre: s.etat === "annulee" ? `Repos : ${s.titre} annulée` : `Séance allégée : ${s.titre}, ${duree(s.duree_s)}`,
+  texte: `Raison : ${motifs.map((m) => MOTIFS[m]).join(", ")}. Tu peux revenir en arrière dans Train-it.`,
+});
 export const REFUS: Record<Extract<Proposition, { possible: false }>["raison"], string> = {
   pause: "Ton plan est en pause. Reprends-le pour recevoir une semaine adaptée.",
   passee: "Cette semaine est passée.",

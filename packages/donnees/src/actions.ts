@@ -14,6 +14,7 @@ import {
   type Jour,
   type Lecture,
   type Mesures,
+  type Motif,
   type NatureRappel,
   type Niveau,
   type NomIndicateur,
@@ -301,6 +302,20 @@ export async function ajustementEnCours(b: Base, seance: string): Promise<Ajuste
     [seance],
   );
   return a ? { ...a, avant: JSON.parse(a.avant), apres: JSON.parse(a.apres) } : null;
+}
+
+/** Allègements décidés aujourd'hui par les règles, et toujours appliqués. */
+export async function allegementsDuJour(
+  b: Base,
+  jour: Jour,
+): Promise<{ id: string; motifs: Motif[]; seance: Seance }[]> {
+  const l = await b.lire<{ id: string; seance_id: string; motifs: string }>(
+    `SELECT a.id, a.seance_id, a.donnees ->> 'motifs' AS motifs FROM ajustements a JOIN seances s ON s.id = a.seance_id
+     WHERE s.supprime_le IS NULL AND a.regle = ? AND a.decision = 'appliquee' AND a.donnees ->> 'jour' = ? ORDER BY a.cree_le`,
+    [REGLE_ETAT.nom, jour],
+  );
+  const seances = await Promise.all(l.map((a) => lire.seance(b, a.seance_id)));
+  return l.flatMap((a, i) => (seances[i] ? [{ id: a.id, motifs: JSON.parse(a.motifs), seance: seances[i] }] : []));
 }
 
 /** Retour en arrière : la séance d'origine revient, et la même raison ne la changera plus aujourd'hui. */
