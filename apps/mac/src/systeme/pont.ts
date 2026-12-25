@@ -38,6 +38,16 @@ export type Connexion = {
   message: string | null;
 };
 
+export type Identifiants = { client_id: string; client_secret: string; agendas: string[] };
+
+export const agenda = {
+  /** Répond quand l'accès est donné dans le navigateur. Sans identifiants, reprend ceux du trousseau. */
+  connecter: (identifiants: Identifiants | null) => invoke<void>("agenda_connecter", { identifiants }),
+  abandonner: () => invoke<void>("agenda_abandonner"),
+  /** Rend faux si Google n'a pas pu être prévenu. */
+  deconnecter: () => invoke<boolean>("agenda_deconnecter"),
+};
+
 export const systeme = {
   connexions: () => invoke<Connexion[]>("connexions"),
   synchroniser: () => invoke<void>("synchroniser"),

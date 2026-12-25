@@ -50,8 +50,14 @@ const ERREURS: Record<string, string> = {
   dossier_absent: "Le dossier de sauvegarde est introuvable.",
   sauvegarde_illisible: "Cette sauvegarde est abîmée. Essaie une date plus ancienne.",
   base_plus_recente: "Ces données viennent d'une version plus récente de Train-it. Mets l'app à jour.",
+  identifiants_refuses: "Google ne reconnaît pas ces identifiants. Recopie-les depuis ton projet Google.",
+  autorisation_refusee: "L'accès n'a pas été donné. Rien n'est connecté.",
+  connexion_abandonnee: "Connexion abandonnée.",
+  connexion_expiree: "Pas de réponse dans le navigateur depuis cinq minutes. Recommence quand tu veux.",
+  service_injoignable: "Le service ne répond pas. Vérifie ta connexion Internet.",
   trousseau: "Le trousseau du Mac a refusé l'accès.",
 };
+export const SERVICES: Record<string, string> = { google_agenda: "Google Agenda" };
 export const texteErreur = (code: string) => ERREURS[code] ?? "Une erreur est survenue. Rien n'a été perdu.";
 
 export function texteAlerte(a: Alerte): string {

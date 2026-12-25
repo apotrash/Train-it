@@ -4,7 +4,9 @@
  * Avant : pnpm app --no-bundle --debug
  */
 import { spawn, spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as attendre } from "node:timers/promises";
@@ -35,6 +37,38 @@ process.once("SIGTERM", () => {
 });
 let session = "";
 
+/** Faux Google : autorise tout de suite, vérifie la preuve PKCE, rend les heures occupées demandées. */
+const google = { occupe: [], defi: "", refuse: false };
+const serveur = createServer(async (req, rep) => {
+  const url = new URL(req.url, "http://faux");
+  let corps = "";
+  for await (const m of req) corps += m;
+  const json = (statut, o) => rep.writeHead(statut, { "content-type": "application/json" }).end(JSON.stringify(o));
+  if (url.pathname === "/autorisation") {
+    google.defi = url.searchParams.get("code_challenge");
+    const retour = new URL(url.searchParams.get("redirect_uri"));
+    retour.search = new URLSearchParams({ state: url.searchParams.get("state"), code: "code-fictif" });
+    return rep.writeHead(302, { location: retour.href }).end();
+  }
+  if (url.pathname === "/jeton") {
+    const f = new URLSearchParams(corps);
+    const preuve = createHash("sha256")
+      .update(f.get("code_verifier") ?? "")
+      .digest("base64url");
+    const juste = f.get("grant_type") === "refresh_token" ? !google.refuse : preuve === google.defi;
+    if (!juste) return json(400, { error: "invalid_grant" });
+    const scope = "https://www.googleapis.com/auth/calendar.freebusy";
+    return json(200, { access_token: "court", expires_in: 3600, refresh_token: "long", scope });
+  }
+  if (url.pathname === "/occupation") {
+    if (google.refuse) return json(401, {});
+    return json(200, { calendars: { primary: { busy: google.occupe } } });
+  }
+  json(200, {});
+});
+await new Promise((fin) => serveur.listen(0, "127.0.0.1", fin));
+const GOOGLE = `http://127.0.0.1:${serveur.address().port}`;
+
 async function wd(methode, chemin, corps) {
   const r = await fetch(`http://127.0.0.1:${PORT}${chemin}`, {
     method: methode,
@@ -47,7 +81,9 @@ async function wd(methode, chemin, corps) {
 const js = (script, ...args) => wd("POST", `/session/${session}/execute/sync`, { script, args });
 
 async function ouvrir() {
-  const capabilities = { alwaysMatch: { "webkitgtk:browserOptions": { binary: APP, args: ["--donnees", donnees] } } };
+  const capabilities = {
+    alwaysMatch: { "webkitgtk:browserOptions": { binary: APP, args: ["--donnees", donnees, "--faux-google", GOOGLE] } },
+  };
   session = (await wd("POST", "/session", { capabilities })).sessionId;
 }
 async function fermer() {
@@ -166,6 +202,39 @@ try {
   await capture("3-planning");
   etape("semaine proposée, gardée, séance glissée, déplacement risqué refusé");
 
+  // L'alerte « Le travail bloque » dépend du jour où tourne ce parcours : elle est vérifiée par les tests des données.
+  const dimanche = new Date();
+  dimanche.setHours(0, 0, 0, 0);
+  dimanche.setDate(dimanche.getDate() + (7 - (dimanche.getDay() || 7)) + 7);
+  google.occupe = [{ start: dimanche.toISOString(), end: new Date(dimanche.getTime() + 86_400_000).toISOString() }];
+  await cliquer("Moi");
+  await cliquer("Connecter");
+  await remplir({ client_id: "fictif.apps.googleusercontent.com", client_secret: "secret-fictif" });
+  await capture("3-agenda");
+  await cliquer("Continuer dans le navigateur");
+  await voir("Google Agenda : heures lues");
+  await cliquer("Planning");
+  await cliquer("Semaine suivante");
+  await voir("Occupé, 00 h 00 à 00 h 00");
+  await capture("3-planning-occupe");
+  google.refuse = true;
+  await cliquer("Moi");
+  await cliquer("Synchroniser");
+  await voir("l'accès a expiré");
+  google.refuse = false;
+  await cliquer("Reconnecter");
+  await voir("Google Agenda : heures lues");
+  await cliquer("Déconnecter");
+  await voir("Google Agenda : pas connecté.");
+  await cliquer("Planning");
+  await cliquer("Semaine suivante");
+  await voir("Sortie longue");
+  exiger(
+    !(await js("return document.body.innerText.includes('Occupé,')")),
+    "Les heures occupées doivent être effacées.",
+  );
+  etape("agenda connecté, heures occupées affichées, accès expiré, reconnexion, déconnexion");
+
   await cliquer("Aujourd'hui");
   await voir("dans 200 jours. Ton plan commence lundi");
   await remplir({ fatigue: 3, douleur: 2, douleur_zone: "mollet" });
@@ -272,4 +341,6 @@ try {
   process.exitCode = 1;
 } finally {
   process.kill(-pilote.pid);
+  serveur.close();
+  serveur.closeAllConnections();
 }
