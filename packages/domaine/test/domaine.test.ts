@@ -51,7 +51,9 @@ const seance = (o: Partial<Seance> = {}): Seance => ({
   duree_s: 2700,
   distance_m: null,
   denivele_m: null,
+  blocs: [],
   etat: "prevue",
+  origine: "saisie",
   ...o,
 });
 

@@ -2,10 +2,12 @@
 import {
   type Analyse,
   ajouterJours,
+  type Bloc,
   type Course,
   type Denivele,
   type Jour,
   type Mesures,
+  type Occupe,
   type Ressenti,
   type SanteJour,
   type Seance,
@@ -14,7 +16,7 @@ import {
 import type { Base } from "./base.ts";
 import { decoder } from "./courbes.ts";
 
-const SEANCE = "id, jour, debut_utc, type, titre, duree_s, distance_m, denivele_m, etat";
+const SEANCE = "id, jour, debut_utc, type, titre, duree_s, distance_m, denivele_m, blocs, etat, origine";
 const COURSE = "id, nom, jour, role, lieu, heure_depart, distance_m, denivele_m, temps_max_s";
 const SORTIE = `id, cle, original, seance_id, sport, titre, jour, debut_utc, fuseau, montre, distance_m, duree_s,
   duree_totale_s, denivele_m, fc_moyenne, fc_max, ignoree`;
@@ -22,15 +24,28 @@ const RESSENTI = `jour, moment, sortie_id, effort, fatigue, jambes, moral, diges
   foulee_modifiee, malade, signe_alarme, remarque`;
 const PRESENTE = "supprime_le IS NULL";
 
-export const seancesEntre = (b: Base, de: Jour, a: Jour) =>
-  b.lire<Seance>(`SELECT ${SEANCE} FROM seances WHERE ${PRESENTE} AND jour BETWEEN ? AND ? ORDER BY jour, debut_utc`, [
-    de,
-    a,
-  ]);
+type SeanceEnBase = Omit<Seance, "blocs"> & { blocs: string };
+const versSeance = (s: SeanceEnBase): Seance => ({ ...s, blocs: JSON.parse(s.blocs) as Bloc[] });
+
+export async function seancesEntre(b: Base, de: Jour, a: Jour): Promise<Seance[]> {
+  const l = await b.lire<SeanceEnBase>(
+    `SELECT ${SEANCE} FROM seances WHERE ${PRESENTE} AND jour BETWEEN ? AND ? ORDER BY jour, debut_utc`,
+    [de, a],
+  );
+  return l.map(versSeance);
+}
 
 export async function seance(b: Base, id: string): Promise<Seance | null> {
-  return (await b.lire<Seance>(`SELECT ${SEANCE} FROM seances WHERE ${PRESENTE} AND id = ?`, [id]))[0] ?? null;
+  const l = await b.lire<SeanceEnBase>(`SELECT ${SEANCE} FROM seances WHERE ${PRESENTE} AND id = ?`, [id]);
+  return l[0] ? versSeance(l[0]) : null;
 }
+
+/** Heures occupées de l'agenda. Seuls le début et la fin sont connus de l'app. */
+export const occupesEntre = (b: Base, de: number, a: number) =>
+  b.lire<Occupe>(
+    `SELECT debut_utc, fin_utc FROM creneaux_occupes WHERE ${PRESENTE} AND fin_utc > ? AND debut_utc < ? ORDER BY debut_utc`,
+    [new Date(de).toISOString(), new Date(a).toISOString()],
+  );
 
 type SortieEnBase = Omit<Sortie, "ignoree"> & { ignoree: number };
 const versSortie = (s: SortieEnBase): Sortie => ({ ...s, ignoree: s.ignoree === 1 });

@@ -73,7 +73,7 @@ export function Champ({
   libelle,
   valeur,
   ...reste
-}: PropsChamp & { type?: string; min?: number; max?: number; step?: number | "any"; requis?: boolean }) {
+}: PropsChamp & { type?: string; min?: number | string; max?: number; step?: number | "any"; requis?: boolean }) {
   const { requis, ...attributs } = reste;
   const id = useId();
   return (
@@ -175,3 +175,29 @@ export function Selon<T>({ de, vide, children }: { de: Requete<T>; vide?: ReactN
     return <>{vide}</>;
   return <>{children(de.donnees)}</>;
 }
+
+type Colonne = { cle: string; titre: string; actuelle: boolean; contenu: ReactNode; surDepot: (id: string) => void };
+/** Sept colonnes. Une carte `Deplacable` peut être déposée dans une autre colonne. */
+export const Semaine = ({ colonnes }: { colonnes: Colonne[] }) => (
+  <ol className="semaine">
+    {colonnes.map((c) => (
+      <li
+        key={c.cle}
+        aria-current={c.actuelle ? "date" : undefined}
+        onDragOver={(e) => e.preventDefault()}
+        onDrop={(e) => {
+          const id = e.dataTransfer.getData("text/x-seance");
+          if (id) c.surDepot(id);
+        }}
+      >
+        <h3>{c.titre}</h3>
+        {c.contenu}
+      </li>
+    ))}
+  </ol>
+);
+export const Deplacable = ({ id, actif, children }: Enfants & { id: string; actif: boolean }) => (
+  <article className="carte-seance" draggable={actif} onDragStart={(e) => e.dataTransfer.setData("text/x-seance", id)}>
+    {children}
+  </article>
+);

@@ -1,4 +1,5 @@
 /** État du jour et effet sur la séance. Des règles fixes décident ; l'IA n'intervient jamais ici. */
+import { NOMS_SEANCE, raccourcir } from "./blocs.ts";
 import { repere } from "./reperes.ts";
 import type { Jour } from "./temps.ts";
 import { type Plage, plageHabituelle, vfcRecente } from "./tendances.ts";
@@ -74,20 +75,17 @@ export function etatDuJour(jour: Jour, ressenti: Signaux | null, sante: readonly
   return { couleur: rienDeConnu ? "inconnu" : "vert", motifs, absentes };
 }
 
-type Changement = Partial<Pick<Seance, "type" | "titre" | "duree_s" | "distance_m" | "denivele_m" | "etat">>;
+type Changement = Partial<Pick<Seance, "type" | "titre" | "duree_s" | "distance_m" | "denivele_m" | "blocs" | "etat">>;
 
 /** Ce que l'état change à la séance, ou `null` si elle est gardée. Allège toujours, n'augmente jamais. */
 export function adapter(s: Seance, etat: EtatDuJour): Changement | null {
   if (s.etat !== "prevue") return null;
   if (etat.couleur === "rouge") return { etat: "annulee" };
   if (etat.couleur !== "orange") return null;
-  const f = repere("duree_orange_facteur");
-  const reduire = (v: number | null) => (v === null ? null : Math.round(v * f));
+  // Le renforcement raccourci reste du renforcement.
+  const type = s.type === "renforcement" ? s.type : "endurance";
   return {
-    // Le renforcement raccourci reste du renforcement.
-    ...(s.type === "renforcement" ? {} : { type: "endurance", titre: "Endurance facile" }),
-    duree_s: Math.max(60, Math.round((s.duree_s * f) / 60) * 60),
-    distance_m: reduire(s.distance_m),
-    denivele_m: reduire(s.denivele_m),
+    ...(type === s.type ? {} : { type, titre: NOMS_SEANCE[type] }),
+    ...raccourcir({ ...s, type }, repere("duree_orange_facteur")),
   };
 }

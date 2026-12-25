@@ -126,12 +126,48 @@ try {
   await cliquer("Ajouter une séance");
   await remplir({ jour: jour(), type: "cotes", duree: 60 });
   await cliquer("Enregistrer");
-  await voir("Côtes, 1 h 00");
-  await capture("3-planning");
+  await voir("Déplacer");
   etape("séance ajoutée");
 
+  await cliquer("Semaine suivante");
+  await cliquer("Proposer la semaine");
+  await voir("Au plus tôt");
+  await remplir({ plus_longue: 15, habituelle: 10, habituelle_duree: 65 });
+  await cliquer("Enregistrer");
+  while (await js("return !!document.querySelector('[name=habituelle]')")) await attendre(50);
+  await cliquer("Proposer la semaine");
+  await voir("Sortie longue de 16,0 km");
+  await capture("3-semaine-proposee");
+  await cliquer("Garder cette semaine");
+  await voir("Supprimer");
+  const colonnes = () =>
+    js(
+      "return [...document.querySelectorAll('.semaine > li')].map(c=>[...c.querySelectorAll('article p:first-child')].map(p=>p.textContent).join('+'))",
+    );
+  const avant = await colonnes();
+  exiger(avant[6] === "Sortie longue", `La sortie longue doit être dimanche : ${avant}`);
+  // Glisser la séance facile sur le lundi, puis la dure la veille de la longue : ce second geste est refusé.
+  const glisser = (de, vers) =>
+    js(
+      `const l=document.querySelectorAll('.semaine > li'); const d=new DataTransfer();
+       l[arguments[0]].querySelector('article').dispatchEvent(new DragEvent('dragstart',{dataTransfer:d,bubbles:true}));
+       l[arguments[1]].dispatchEvent(new DragEvent('drop',{dataTransfer:d,bubbles:true,cancelable:true}))`,
+      de,
+      vers,
+    );
+  await glisser(3, 4);
+  for (let i = 0; !(await colonnes())[4].includes("Endurance facile"); i++) {
+    exiger(i < 100, `La séance n'a pas bougé : ${await colonnes()}`);
+    await attendre(50);
+  }
+  await glisser(1, 5);
+  await voir("Une autre séance dure est à moins de 48 heures.");
+  exiger((await colonnes())[1].includes("Côtes"), "La séance refusée doit rester à sa place.");
+  await capture("3-planning");
+  etape("semaine proposée, gardée, séance glissée, déplacement risqué refusé");
+
   await cliquer("Aujourd'hui");
-  await voir("dans 200 jours, phase Base");
+  await voir("dans 200 jours. Ton plan commence lundi");
   await remplir({ fatigue: 3, douleur: 2, douleur_zone: "mollet" });
   await cliquer("Enregistrer le ressenti");
   await voir("Orange : allège aujourd'hui");

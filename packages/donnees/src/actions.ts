@@ -4,11 +4,13 @@ import {
   adapter,
   ajouterJours,
   analyser,
+  avecNiveau,
   type Course,
   type EtatDuJour,
   etatDuJour,
   type Jour,
   type Mesures,
+  type Niveau,
   type NomIndicateur,
   REGLE_ETAT,
   type Ressenti,
@@ -76,15 +78,16 @@ export async function recalculerAnciennes(b: Base): Promise<number> {
   return anciennes.length;
 }
 
-export type NouvelleSeance = Omit<Seance, "id" | "etat">;
+export type NouvelleSeance = Omit<Seance, "id" | "etat" | "origine">;
 
 /** Garde-fous à montrer avant d'enregistrer. */
 export async function alertesSeance(b: Base, s: Seance): Promise<Alerte[]> {
-  const [autres, sorties] = await Promise.all([
+  const [autres, sorties, niveau] = await Promise.all([
     lire.seancesEntre(b, ajouterJours(s.jour, -3), ajouterJours(s.jour, 3)),
     lire.sorties(b),
+    lire.reglage<Niveau | null>(b, "plan.niveau", null),
   ]);
-  return verifierSeance(s, autres, sorties);
+  return verifierSeance(s, autres, avecNiveau(sorties, niveau));
 }
 
 export async function enregistrerSeance(b: Base, champs: Partial<NouvelleSeance>, id?: string): Promise<string> {
@@ -141,7 +144,7 @@ export async function etatActuel(b: Base, jour: Jour): Promise<EtatDuJour> {
 type EnBase = { id: string; seance_id: string; avant: string; motifs: string; decision: string };
 
 /**
- * Adapte la prochaine séance prévue, aujourd'hui ou demain. Repart toujours de la séance d'origine :
+ * Adapte le prochain jour de séance, aujourd'hui ou demain, renforcement compris. Repart toujours de la séance d'origine :
  * corriger un ressenti défait donc l'ajustement précédent au lieu d'en empiler un second.
  */
 export async function ajuster(b: Base, jour: Jour): Promise<EtatDuJour> {
@@ -154,37 +157,42 @@ export async function ajuster(b: Base, jour: Jour): Promise<EtatDuJour> {
      ORDER BY a.cree_le`,
     [jour, demain, jour],
   );
+  const appliquees = precedents.filter((p) => p.decision === "appliquee");
+  const origine = new Map(appliquees.map((a) => [a.seance_id, JSON.parse(a.avant) as Partial<Seance>]));
+  const seances = (await lire.seancesEntre(b, jour, demain)).map((s) => ({ ...s, ...origine.get(s.id) }));
+  const prochaine = seances.find((s) => s.etat === "prevue");
+  const cibles = seances.filter((s) => s.etat === "prevue" && s.jour === prochaine?.jour);
+  const motifs = JSON.stringify(etat.motifs);
   const ops: Operation[] = [];
-  const origine = new Map<string, Partial<Seance>>();
-  for (const a of precedents.filter((p) => p.decision === "appliquee")) {
-    const avant = JSON.parse(a.avant) as Partial<Seance>;
-    origine.set(a.seance_id, avant);
+  const gardees = new Set<string>();
+  for (const a of appliquees) {
+    if (a.motifs === motifs && cibles.some((s) => s.id === a.seance_id)) {
+      gardees.add(a.seance_id);
+      continue;
+    }
     ops.push(
-      { action: "enregistrer", table: "seances", id: a.seance_id, champs: avant as Record<string, Valeur> },
+      {
+        action: "enregistrer",
+        table: "seances",
+        id: a.seance_id,
+        champs: origine.get(a.seance_id) as Record<string, Valeur>,
+      },
       { action: "enregistrer", table: "ajustements", id: a.id, champs: { decision: "defaite" } },
     );
   }
-  const seances = (await lire.seancesEntre(b, jour, demain)).map((s) => ({ ...s, ...origine.get(s.id) }));
-  const prochaine = seances.find((s) => s.etat === "prevue");
-  const changement = prochaine ? adapter(prochaine, etat) : null;
-  const motifs = JSON.stringify(etat.motifs);
-  // La personne a déjà refusé cet allègement pour les mêmes raisons : on ne l'impose pas une seconde fois.
-  const refuse = precedents.some(
-    (p) => p.decision === "refusee" && p.seance_id === prochaine?.id && p.motifs === motifs,
-  );
-  const inchange = precedents.some(
-    (p) => p.decision === "appliquee" && p.seance_id === prochaine?.id && p.motifs === motifs,
-  );
-  if (inchange) return etat;
-  if (prochaine && changement && !refuse) {
-    const avant = Object.fromEntries(Object.keys(changement).map((c) => [c, prochaine[c as keyof Seance]]));
+  for (const s of cibles) {
+    const changement = adapter(s, etat);
+    // La personne a déjà refusé cet allègement pour les mêmes raisons : on ne l'impose pas une seconde fois.
+    const refuse = precedents.some((p) => p.decision === "refusee" && p.seance_id === s.id && p.motifs === motifs);
+    if (!changement || refuse || gardees.has(s.id)) continue;
+    const avant = Object.fromEntries(Object.keys(changement).map((c) => [c, s[c as keyof Seance]]));
     ops.push(
-      { action: "enregistrer", table: "seances", id: prochaine.id, champs: changement },
+      { action: "enregistrer", table: "seances", id: s.id, champs: changement },
       {
         action: "enregistrer",
         table: "ajustements",
         champs: {
-          seance_id: prochaine.id,
+          seance_id: s.id,
           regle: REGLE_ETAT.nom,
           regle_version: REGLE_ETAT.version,
           raison: etat.motifs.join(","),
@@ -224,14 +232,22 @@ export const defaireAjustement = (b: Base, a: Ajustement) =>
     { action: "enregistrer", table: "ajustements", id: a.id, champs: { decision: "refusee" } },
   ]);
 
-export async function regler(b: Base, cle: string, valeur: Valeur): Promise<void> {
-  const [r] = await b.lire<{ id: string }>("SELECT id FROM reglages WHERE supprime_le IS NULL AND cle = ?", [cle]);
-  await b.ecrire([
-    r
-      ? { action: "enregistrer", table: "reglages", id: r.id, champs: { valeur: JSON.stringify(valeur) } }
-      : { action: "enregistrer", table: "reglages", champs: { cle, valeur: JSON.stringify(valeur) } },
-  ]);
+/** Enregistre plusieurs réglages d'un coup : tous ou aucun. */
+export async function reglerTout(b: Base, valeurs: Record<string, Valeur>): Promise<void> {
+  const connus = await b.lire<{ id: string; cle: string }>("SELECT id, cle FROM reglages WHERE supprime_le IS NULL");
+  await b.ecrire(
+    Object.entries(valeurs).map(([cle, v]): Operation => {
+      const id = connus.find((r) => r.cle === cle)?.id;
+      const valeur = JSON.stringify(v);
+      return {
+        action: "enregistrer",
+        table: "reglages",
+        ...(id ? { id, champs: { valeur } } : { champs: { cle, valeur } }),
+      };
+    }),
+  );
 }
+export const regler = (b: Base, cle: string, valeur: Valeur) => reglerTout(b, { [cle]: valeur });
 
 export const enregistrerSortie = (
   b: Base,
