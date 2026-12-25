@@ -1,0 +1,35 @@
+import { describe, expect, it } from "vitest";
+import { ajouterJours, type Pause, palierDeReprise, type RaisonPause } from "../src/index.ts";
+
+const LUNDI = "2030-01-07";
+const pause = (jours: number, raison: RaisonPause, reprise = LUNDI): Pause => ({
+  debut: ajouterJours(reprise, -jours),
+  reprise,
+  raison,
+  retirees: [],
+});
+const suite = (p: Pause) =>
+  [0, 1, 2, 3].map((n) => palierDeReprise(ajouterJours(LUNDI, 7 * n), [p])?.facteur ?? 1).join(" ");
+
+describe("reprise", () => {
+  it.each([
+    [3, "vacances", "1 1 1 1"],
+    [7, "vacances", "0.75 1 1 1"],
+    [14, "vacances", "0.5 0.75 1 1"],
+    [30, "autre", "0.5 0.5 0.75 1"],
+    [2, "maladie", "0.75 1 1 1"],
+    [7, "blessure", "0.5 0.75 1 1"],
+    [60, "blessure", "0.5 0.5 0.75 1"],
+  ] as const)("après %i jours de %s : %s", (jours, raison, attendu) => {
+    expect(suite(pause(jours, raison))).toBe(attendu);
+  });
+  it("reprendre en fin de semaine n'use pas un palier", () => {
+    expect(suite(pause(14, "vacances", ajouterJours(LUNDI, 3)))).toBe("0.5 0.5 0.75 1");
+    expect(suite(pause(14, "vacances", ajouterJours(LUNDI, 2)))).toBe("0.5 0.75 1 1");
+  });
+  it("une pause en cours ou à venir ne donne pas de palier, deux reprises gardent la plus prudente", () => {
+    expect(palierDeReprise(LUNDI, [{ ...pause(9, "autre"), reprise: null }])).toBeNull();
+    expect(palierDeReprise(ajouterJours(LUNDI, -7), [pause(9, "autre")])).toBeNull();
+    expect(palierDeReprise(LUNDI, [pause(5, "autre"), pause(30, "autre")])?.facteur).toBe(0.5);
+  });
+});

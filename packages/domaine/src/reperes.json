@@ -160,5 +160,40 @@
     "source": null,
     "lu_le": "2026-12-25",
     "solidite": "prudence"
+  },
+  "reprise_sans_palier_j": {
+    "valeur": 3,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Jusqu'à cette durée, le plan reprend sans palier, sauf maladie ou blessure."
+  },
+  "reprise_courte_j": {
+    "valeur": 7,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Jusqu'à cette durée, une semaine de reprise."
+  },
+  "reprise_longue_j": {
+    "valeur": 21,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Au-delà, trois semaines de reprise."
+  },
+  "reprise_premier_facteur": {
+    "valeur": 0.5,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Part du volume habituel, sans séance dure."
+  },
+  "reprise_dernier_facteur": {
+    "valeur": 0.75,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Part du volume habituel, sans séance dure."
   }
 }

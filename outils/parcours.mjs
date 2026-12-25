@@ -311,6 +311,27 @@ try {
   exiger(readdirSync(join(cloud, "Train-it", "originaux")).length === 1, "Le fichier d'origine doit être sauvegardé.");
   etape("sauvegarde chiffrée activée, essai de restauration réussi");
 
+  await cliquer("Planning");
+  await cliquer("Semaine suivante");
+  await cliquer("Mettre le plan en pause");
+  await cliquer("Mettre en pause");
+  await voir("Plan en pause");
+  await voir("Aucune séance cette semaine.");
+  await cliquer("Proposer la semaine");
+  await voir("Ton plan est en pause.");
+  await cliquer("Annuler la pause");
+  await voir("Sortie longue");
+  await cliquer("Mettre le plan en pause");
+  await cliquer("Mettre en pause");
+  await cliquer("Reprendre le plan");
+  await cliquer("Mettre le plan en pause");
+  await cliquer("Annuler");
+  await cliquer("Proposer la semaine");
+  await voir("Reprise après 1 jour d'arrêt, semaine 1 sur 1");
+  await capture("3-reprise");
+  await cliquer("Garder cette semaine");
+  etape("plan en pause, annulé, repris avec une semaine plus légère");
+
   await fermer();
   await ouvrir();
   await voir("dans 200 jours");

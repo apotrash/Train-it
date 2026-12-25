@@ -9,6 +9,7 @@ import {
   NOMS_SEANCE,
   type NomPhase,
   type Proposition,
+  type RaisonPause,
   type Sport,
 } from "@train-it/domaine";
 
@@ -43,6 +44,12 @@ export const MOTIFS: Record<Motif, string> = {
   vfc_basse: "variabilité cardiaque sous ta plage habituelle",
   fc_repos_haute: "fréquence cardiaque de repos au-dessus de ta plage habituelle",
   nuit_courte: "nuit courte",
+};
+export const PAUSES: Record<RaisonPause, string> = {
+  maladie: "Maladie",
+  blessure: "Blessure",
+  vacances: "Vacances",
+  autre: "Autre",
 };
 const ERREURS: Record<string, string> = {
   heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
@@ -119,6 +126,8 @@ export function texteExplication(e: Explication): string {
       return `Sortie longue de ${km(e.distance_m)}. Ta plus longue des 30 derniers jours fait ${km(e.plus_longue_m)}.`;
     case "allegee":
       return "Semaine allégée, comme une semaine sur quatre. C'est un choix de prudence.";
+    case "reprise":
+      return `Reprise après ${e.jours} ${e.jours > 1 ? "jours" : "jour"} d'arrêt, semaine ${e.rang} sur ${e.total} : moins de volume, rien de dur. C'est un choix de prudence.`;
     case "affutage":
       return "Affûtage : moitié moins de volume, sans supprimer l'intensité.";
     case "semaine_de_course":
@@ -136,6 +145,7 @@ export function texteExplication(e: Explication): string {
   }
 }
 export const REFUS: Record<Extract<Proposition, { possible: false }>["raison"], string> = {
+  pause: "Ton plan est en pause. Reprends-le pour recevoir une semaine adaptée.",
   passee: "Cette semaine est passée.",
   niveau: "Train-it ne connaît pas ton niveau des 30 derniers jours. Indique-le dans tes disponibilités.",
   repos: "Ton état du jour est rouge : repos. La semaine se proposera quand ton ressenti ira mieux.",
