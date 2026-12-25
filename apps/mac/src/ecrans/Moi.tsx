@@ -4,6 +4,7 @@ import { agenda, type Connexion, codeErreur, type Identifiants, sauvegarde, syst
 import { relireTout, useRequete } from "../systeme/requetes.ts";
 import { instant, SERVICES, texteErreur } from "../textes.ts";
 import { Bloc, Bouton, Champ, Discret, Formulaire, Ligne, Message, Page, Selon } from "../ui/index.tsx";
+import { CleClaude } from "./CleClaude.tsx";
 import { Restauration } from "./Restauration.tsx";
 
 export function Moi() {
@@ -19,6 +20,7 @@ export function Moi() {
         <Selon de={connexions}>{(liste) => liste.map((c) => <Service key={c.service} c={c} />)}</Selon>
         <Discret>Coros et Withings ne sont pas encore branchés. Les fichiers FIT s'importent dans Sorties.</Discret>
       </Bloc>
+      <CleClaude />
       <Sauvegarde />
       <Bloc titre="Ce Mac">
         <Selon de={etat}>

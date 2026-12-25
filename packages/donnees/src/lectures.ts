@@ -17,7 +17,8 @@ import type { Base } from "./base.ts";
 import { decoder } from "./courbes.ts";
 
 const SEANCE = "id, jour, debut_utc, type, titre, duree_s, distance_m, denivele_m, blocs, etat, origine";
-const COURSE = "id, nom, jour, role, lieu, heure_depart, distance_m, denivele_m, temps_max_s";
+const COURSE = `id, nom, jour, role, lieu, heure_depart, distance_m, denivele_m, temps_max_s, objectif, site, passages,
+  materiel, inscription_debut, inscription_fin, prix, trace, sources, rappels_faits, relue_le, relecture_reussie, changements`;
 const SORTIE = `id, cle, original, seance_id, sport, titre, jour, debut_utc, fuseau, montre, distance_m, duree_s,
   duree_totale_s, denivele_m, fc_moyenne, fc_max, ignoree`;
 const RESSENTI = `jour, moment, sortie_id, effort, fatigue, jambes, moral, digestion, douleur, douleur_zone,
@@ -72,7 +73,17 @@ export async function indicateurs(b: Base, id: string): Promise<Partial<Analyse>
   return Object.fromEntries(l.map((i) => [i.nom, JSON.parse(i.valeur) as number | Denivele | null]));
 }
 
-export const courses = (b: Base) => b.lire<Course>(`SELECT ${COURSE} FROM courses WHERE ${PRESENTE} ORDER BY jour`);
+const JSON_COURSE = ["passages", "materiel", "sources", "rappels_faits", "changements"] as const;
+type CourseEnBase = Omit<Course, (typeof JSON_COURSE)[number] | "relecture_reussie"> &
+  Record<(typeof JSON_COURSE)[number], string> & { relecture_reussie: number | null };
+const versCourse = (c: CourseEnBase): Course => ({
+  ...c,
+  ...(Object.fromEntries(JSON_COURSE.map((n) => [n, JSON.parse(c[n])])) as Pick<Course, (typeof JSON_COURSE)[number]>),
+  relecture_reussie: ouiNon(c.relecture_reussie),
+});
+
+export const courses = async (b: Base): Promise<Course[]> =>
+  (await b.lire<CourseEnBase>(`SELECT ${COURSE} FROM courses WHERE ${PRESENTE} ORDER BY jour`)).map(versCourse);
 
 type RessentiEnBase = { [K in keyof Ressenti]: Ressenti[K] extends boolean | null ? number | null : Ressenti[K] };
 const ouiNon = (v: number | null) => (v === null ? null : v === 1);

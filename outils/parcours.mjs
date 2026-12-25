@@ -129,6 +129,19 @@ async function deposer(nom, octets) {
     Buffer.from(octets).toString("base64"),
   );
 }
+async function choisirFichier(accepte, nom, texte) {
+  const fait = await js(
+    `const c=document.querySelector('input[type=file][accept="'+arguments[0]+'"]'); if(!c) return false;
+     const d=new DataTransfer(); d.items.add(new File([arguments[2]],arguments[1])); c.files=d.files;
+     c.dispatchEvent(new Event("change",{bubbles:true})); return true`,
+    accepte,
+    nom,
+    texte,
+  );
+  if (!fait) throw new Error(`Choix de fichier absent : ${accepte}`);
+}
+const gpxFictif = () =>
+  `<gpx><trk><trkseg>${Array.from({ length: 300 }, (_, i) => `<trkpt lat="${46 + i / 5000}" lon="6"><ele>${500 + i}</ele></trkpt>`).join("")}</trkseg></trk></gpx>`;
 const jour = (n = 0) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE");
 const etape = (nom) => console.log(`ok    ${nom}`);
 const exiger = (vrai, dit) => {
@@ -152,11 +165,24 @@ try {
 
   await cliquer("Courses");
   await cliquer("Ajouter une course");
-  await remplir({ nom: "Trail fictif", jour: jour(200), distance: 50, denivele: 1800 });
+  await voir("ajoute ta clé Claude dans Moi");
+  await cliquer("Remplir à la main");
+  await voir("Nouvelle course");
+  await cliquer("Ajouter un point de passage");
+  await voir("Lieu de passage");
+  await remplir({ nom: "Trail fictif", jour: jour(200), distance: 50, site: "https://trail.test" });
+  await remplir({ passage_km_0: 18, passage_nom_0: "Col du Test", passage_barriere_0: "11h00", materiel: "Gobelet" });
   await cliquer("Enregistrer");
   await voir("dans 200 jours");
+  await cliquer("Voir la fiche");
+  await voir("km 18, Col du Test, barrière 11h00");
+  await voir("Saisi par toi");
+  await choisirFichier(".gpx", "fictive.gpx", gpxFictif());
+  await voir("Mesuré sur la trace");
+  await voir("fictive.gpx, lu le");
   await capture("2-courses");
-  etape("course ajoutée, décompte affiché");
+  await cliquer("Fermer la fiche");
+  etape("course saisie à la main, trace GPX ajoutée, décompte affiché");
 
   await cliquer("Planning");
   await cliquer("Ajouter une séance");
@@ -308,7 +334,7 @@ try {
   await cliquer("Essayer une restauration");
   await voir("Dernier essai de restauration réussi");
   await capture("6-moi");
-  exiger(readdirSync(join(cloud, "Train-it", "originaux")).length === 1, "Le fichier d'origine doit être sauvegardé.");
+  exiger(readdirSync(join(cloud, "Train-it", "originaux")).length === 2, "La sortie et la trace doivent être gardées.");
   etape("sauvegarde chiffrée activée, essai de restauration réussi");
 
   await cliquer("Planning");

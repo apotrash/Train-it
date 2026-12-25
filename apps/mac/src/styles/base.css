@@ -3,7 +3,7 @@ body { margin: 0; background: var(--fond); color: var(--texte); font: var(--tail
 h1 { font-size: var(--taille-titre); margin: 0; }
 h2 { font-size: var(--taille); margin: 0; }
 p { margin: 0; }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
 .app { display: grid; grid-template-columns: var(--menu) 1fr; height: 100vh; }
@@ -23,6 +23,7 @@ button, input, select { font: inherit; color: inherit; }
 .bouton { min-height: var(--hauteur-bouton); padding: 0 var(--e3); border: 1px solid var(--bord); border-radius: var(--arrondi); background: var(--fond); }
 .bouton.principal { background: var(--action); border-color: var(--action); color: var(--sur-action); }
 .champ { display: flex; flex-direction: column; gap: var(--e1); font-size: var(--taille-petite); }
+.champ textarea { padding: var(--e2); border: 1px solid var(--bord); border-radius: var(--arrondi); background: var(--fond); font-size: var(--taille); min-width: 40ch; }
 .champ input, .champ select { min-height: var(--hauteur-bouton); padding: 0 var(--e2); border: 1px solid var(--bord); border-radius: var(--arrondi); background: var(--fond); font-size: var(--taille); }
 .donnees { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--e3); margin: 0; }
 .donnees dt { color: var(--texte-discret); font-size: var(--taille-petite); }
