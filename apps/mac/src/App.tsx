@@ -7,9 +7,11 @@ import { Moi } from "./ecrans/Moi.tsx";
 import { Planning } from "./ecrans/Planning.tsx";
 import { Secours } from "./ecrans/Restauration.tsx";
 import { Sorties } from "./ecrans/Sorties.tsx";
+import { Garde } from "./systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "./systeme/importer.ts";
 import { base, codeErreur, systeme } from "./systeme/pont.ts";
 import { useRequete } from "./systeme/requetes.ts";
+import { Message } from "./ui/index.tsx";
 
 const RUBRIQUES = ["Aujourd'hui", "Planning", "Sorties", "Courses", "Moi"] as const;
 type Rubrique = (typeof RUBRIQUES)[number];
@@ -112,13 +114,15 @@ export function App() {
         ))}
       </nav>
       <main className="page">
-        {rubrique === "Aujourd'hui" && <Aujourdhui jour={jour} ouvrirSortie={ouvrirSortie} />}
-        {rubrique === "Planning" && <Planning jour={jour} />}
-        {rubrique === "Sorties" && (
-          <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
-        )}
-        {rubrique === "Courses" && <Courses jour={jour} />}
-        {rubrique === "Moi" && <Moi />}
+        <Garde key={rubrique} secours={<Message>Cette page ne peut pas s'afficher.</Message>}>
+          {rubrique === "Aujourd'hui" && <Aujourdhui jour={jour} ouvrirSortie={ouvrirSortie} />}
+          {rubrique === "Planning" && <Planning jour={jour} />}
+          {rubrique === "Sorties" && (
+            <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
+          )}
+          {rubrique === "Courses" && <Courses jour={jour} />}
+          {rubrique === "Moi" && <Moi />}
+        </Garde>
       </main>
       {survol && <div className="depot">Dépose tes fichiers FIT</div>}
     </div>

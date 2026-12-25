@@ -1,6 +1,7 @@
 import { chargeSeance, type Jour, type Sortie } from "@train-it/domaine";
 import { enregistrerSortie, lire } from "@train-it/donnees";
 import { lazy, Suspense, useRef, useState } from "react";
+import { Garde } from "../systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "../systeme/importer.ts";
 import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
@@ -128,9 +129,11 @@ function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; reto
                 <Discret>{d.i.aberrants} mesures impossibles ont été écartées des calculs, sans être effacées.</Discret>
               )}
             </Bloc>
-            <Suspense fallback={<Discret>Chargement</Discret>}>
-              <Trace id={id} ouverture={ouverture} />
-            </Suspense>
+            <Garde secours={<Message>La carte et les courbes ne peuvent pas s'afficher.</Message>}>
+              <Suspense fallback={<Discret>Chargement</Discret>}>
+                <Trace id={id} ouverture={ouverture} />
+              </Suspense>
+            </Garde>
             <Bloc titre="Ressenti">
               <FormulaireRessenti
                 key={JSON.stringify(d.r)}

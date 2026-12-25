@@ -25,7 +25,8 @@ const pilote = spawn(
     stdio: "ignore",
     detached: true,
     // Autorise le pilotage de la fenêtre, comme le fait tauri-driver.
-    env: { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" },
+    // Langue système inhabituelle, voulue : elle a déjà vidé l'écran d'une sortie.
+    env: { ...process.env, LC_ALL: "C.UTF-8", TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" },
   },
 );
 process.once("SIGTERM", () => {
@@ -165,7 +166,9 @@ try {
   ) {
     if (Date.now() - t > 15_000) {
       const webgl = await js("return !!document.createElement('canvas').getContext('webgl2')");
-      throw new Error(`Carte ou courbes absentes (WebGL : ${webgl})\n${await js("return document.body.innerText")}`);
+      throw new Error(
+        `Carte ou courbes absentes (WebGL : ${webgl}, langue : ${await js("return navigator.language")})\n${await js("return document.body.innerText")}`,
+      );
     }
     await attendre(20);
   }
@@ -185,10 +188,9 @@ try {
   etape("sans carte graphique, le reste de la sortie s'affiche");
 
   await cliquer("Moi");
-  await remplir({ dossier: cloud }).catch(async () => {
-    await cliquer("Changer de dossier");
-    await remplir({ dossier: cloud });
-  });
+  // Le formulaire de restauration a aussi un champ « dossier », affiché avant celui-ci : attendre le bon.
+  await voir("Utiliser ce dossier");
+  await remplir({ dossier: cloud });
   await cliquer("Utiliser ce dossier");
   await cliquer("Activer la sauvegarde");
   await voir("Note ces douze mots");
