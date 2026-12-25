@@ -30,7 +30,7 @@ Pour essayer sans toucher à ses vraies données : `train-it --donnees <dossier>
 | `packages/donnees`    | Lectures, gestes, ajustement des séances                 |
 | `packages/fit`        | Lecture des fichiers de la montre                        |
 | `apps/mac/src/ui`     | Pièces provisoires, à remplacer par le design system     |
-| `apps/mac/src/ecrans` | Les cinq rubriques                                       |
+| `apps/mac/src/ecrans` | Les cinq rubriques et les réglages                       |
 | `apps/mac/src-tauri`  | Base SQLite, sauvegarde, trousseau, synchronisation      |
 
 Lire aussi [l'architecture](docs/architecture.md), [la sauvegarde](docs/sauvegarde.md) et [les pièges](docs/pieges.md).

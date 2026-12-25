@@ -325,20 +325,21 @@ export const defaireAjustement = (b: Base, a: Ajustement) =>
     { action: "enregistrer", table: "ajustements", id: a.id, champs: { decision: "refusee" } },
   ]);
 
+export async function operationsReglages(b: Base, valeurs: Record<string, Valeur>): Promise<Operation[]> {
+  const connus = await b.lire<{ id: string; cle: string }>("SELECT id, cle FROM reglages WHERE supprime_le IS NULL");
+  return Object.entries(valeurs).map(([cle, v]): Operation => {
+    const id = connus.find((r) => r.cle === cle)?.id;
+    const valeur = JSON.stringify(v);
+    return {
+      action: "enregistrer",
+      table: "reglages",
+      ...(id ? { id, champs: { valeur } } : { champs: { cle, valeur } }),
+    };
+  });
+}
 /** Enregistre plusieurs réglages d'un coup : tous ou aucun. */
 export async function reglerTout(b: Base, valeurs: Record<string, Valeur>): Promise<void> {
-  const connus = await b.lire<{ id: string; cle: string }>("SELECT id, cle FROM reglages WHERE supprime_le IS NULL");
-  await b.ecrire(
-    Object.entries(valeurs).map(([cle, v]): Operation => {
-      const id = connus.find((r) => r.cle === cle)?.id;
-      const valeur = JSON.stringify(v);
-      return {
-        action: "enregistrer",
-        table: "reglages",
-        ...(id ? { id, champs: { valeur } } : { champs: { cle, valeur } }),
-      };
-    }),
-  );
+  await b.ecrire(await operationsReglages(b, valeurs));
 }
 export const regler = (b: Base, cle: string, valeur: Valeur) => reglerTout(b, { [cle]: valeur });
 

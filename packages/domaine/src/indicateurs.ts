@@ -209,6 +209,10 @@ export function deriveCardiaque(m: Mesures, facile: boolean, lisse = altitudeLis
   return (1 - b / a) * 100;
 }
 
+/** Des limites se suivent en montant et restent sous la FC maximale, si elle est connue. */
+export const zonesValides = (limites: readonly number[], fcMax: number | null): boolean =>
+  limites.every((l, i) => (i === 0 || l > limites[i - 1]!) && (fcMax === null || l < fcMax));
+
 /** Temps passé dans chaque zone, en secondes. `limites` : bornes hautes croissantes, sauf la dernière zone. */
 export function tempsParZone(m: Mesures, limites: readonly number[]): number[] | null {
   const zones = new Array<number>(limites.length + 1).fill(0);

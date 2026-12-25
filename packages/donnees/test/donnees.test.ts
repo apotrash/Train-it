@@ -13,6 +13,7 @@ import {
   deplacer,
   encoder,
   enregistrerCourse,
+  enregistrerProfil,
   enregistrerSeance,
   garderSemaine,
   importerSortie,
@@ -23,6 +24,7 @@ import {
   nouvelId,
   pauses,
   preparerSemaine,
+  profil,
   recalculerAnciennes,
   regler,
   reprendre,
@@ -332,5 +334,54 @@ describe("semaine", () => {
     expect((await lire.seance(b, id))!.etat).toBe("manquee");
     await importerSortie(b, sortie(), null);
     expect((await lire.seance(b, id))!.etat).toBe("faite");
+  });
+});
+
+describe("profil", () => {
+  const sortie = (jour: string, distance_m: number, reste: object = {}) => ({
+    action: "enregistrer" as const,
+    table: "sorties" as const,
+    champs: {
+      cle: jour,
+      sport: "trail",
+      jour,
+      debut_utc: `${jour}T08:00:00Z`,
+      fuseau: "Europe/Paris",
+      distance_m,
+      duree_s: 3600,
+      duree_totale_s: 3600,
+      ...reste,
+    },
+  });
+
+  it("garde les réponses et laisse le reste absent", async () => {
+    const vide = (await profil(b, JOUR)).saisi;
+    expect(new Set(Object.values(vide))).toEqual(new Set([null]));
+    await enregistrerProfil(b, { ...vide, prenom: "Fictif", fc_max: 190, fc_max_origine: "montre" });
+    await enregistrerProfil(b, { ...(await profil(b, JOUR)).saisi, zones: [120, 140, 160, 175] });
+    expect((await profil(b, JOUR)).saisi).toEqual({
+      ...vide,
+      prenom: "Fictif",
+      fc_max: 190,
+      fc_max_origine: "montre",
+      zones: [120, 140, 160, 175],
+    });
+  });
+
+  it("mesure sur les sorties gardées et tait un volume incomplet", async () => {
+    const absent = { plus_longue: null, fc_haute: null, volume_semaine_m: null };
+    expect((await profil(b, JOUR)).mesures).toEqual(absent);
+    await b.ecrire([
+      sortie(ajouterJours(JOUR, -2), 8000, { fc_max: 181 }),
+      sortie(ajouterJours(JOUR, -3), 90_000, { ignoree: true, fc_max: 230 }),
+      sortie(ajouterJours(JOUR, -4), 60_000, { sport: "velo", fc_max: 170 }),
+    ]);
+    expect((await profil(b, JOUR)).mesures).toEqual({
+      plus_longue: { valeur: 8000, jour: ajouterJours(JOUR, -2) },
+      fc_haute: { valeur: 181, jour: ajouterJours(JOUR, -2) },
+      volume_semaine_m: null,
+    });
+    await b.ecrire([sortie(ajouterJours(JOUR, -40), 5000), sortie(ajouterJours(JOUR, -10), 12_000)]);
+    expect((await profil(b, JOUR)).mesures.volume_semaine_m).toBe(5000);
   });
 });

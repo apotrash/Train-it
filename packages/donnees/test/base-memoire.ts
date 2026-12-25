@@ -13,7 +13,7 @@ export function baseMemoire(): Base & { db: DatabaseSync } {
     db.exec(readFileSync(new URL(f, EVOLUTIONS), "utf8"));
   }
   db.exec(
-    "INSERT INTO appareils VALUES ('a', 'Mac', ''); INSERT INTO profils VALUES ('p', '', '', 'a', NULL, NULL, NULL)",
+    "INSERT INTO appareils VALUES ('a', 'Mac', ''); INSERT INTO profils VALUES ('p', '', '', 'a', NULL, NULL, NULL); INSERT INTO reglages_locaux VALUES ('profil', 'p')",
   );
   const originaux = new Map<string, Uint8Array>();
   let horloge = 0;

@@ -153,23 +153,33 @@ export const Case = ({ nom, libelle, cochee }: { nom: string; libelle: string; c
   </label>
 );
 
-type PropsFormulaire = Enfants & { envoyer: (f: FormData) => Promise<unknown>; action: string; annuler?: () => void };
-export function Formulaire({ envoyer, action, annuler, children }: PropsFormulaire) {
+type PropsFormulaire = Enfants & {
+  envoyer: (f: FormData) => Promise<unknown>;
+  action: string;
+  annuler?: () => void;
+  confirmer?: boolean;
+};
+/** `confirmer` : pour un formulaire qui reste ouvert, dit que l'enregistrement est fait. */
+export function Formulaire({ envoyer, action, annuler, confirmer, children }: PropsFormulaire) {
+  const [fait, setFait] = useState(false);
   const [erreur, setErreur] = useState<string | null>(null);
   const soumettre = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setErreur(null);
+    setFait(false);
     try {
       await envoyer(new FormData(e.currentTarget));
+      setFait(true);
     } catch (x) {
       console.error(x);
       setErreur(texteErreur(codeErreur(x)));
     }
   };
   return (
-    <form className="pile" onSubmit={soumettre}>
+    <form className="pile" onSubmit={soumettre} onChange={() => setFait(false)}>
       {children}
       {erreur && <Message>{erreur}</Message>}
+      {confirmer && fait && <p role="status">Enregistré.</p>}
       <Ligne>
         <Bouton envoi principal>
           {action}
@@ -206,6 +216,17 @@ export function Liste<T extends { id: string }>({
     </ul>
   );
 }
+
+type PropsOnglets<N extends string> = { noms: readonly N[]; actuel: N; choisir: (nom: N) => void };
+export const Onglets = <N extends string>({ noms, actuel, choisir }: PropsOnglets<N>) => (
+  <nav className="ligne onglets">
+    {noms.map((n) => (
+      <button type="button" key={n} aria-current={n === actuel ? "page" : undefined} onClick={() => choisir(n)}>
+        {n}
+      </button>
+    ))}
+  </nav>
+);
 
 export const Lien = ({ onClick, children }: Enfants & { onClick: () => void }) => (
   <button type="button" className="lien" onClick={onClick}>

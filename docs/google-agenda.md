@@ -6,7 +6,7 @@ Chaque personne utilise son propre projet Google, gratuit et réservé à son co
 2. Type d'application : **Desktop app** (application de bureau).
 3. Copier l'ID client et le code secret. Google n'affiche le code secret en entier qu'une seule fois.
 4. Dans le même projet, chercher **Google Calendar API** dans la bibliothèque d'API et l'activer.
-5. Dans Train-it : Moi, Connexions, Google Agenda, **Connecter**. Coller les deux valeurs, puis donner l'accès dans le navigateur.
+5. Dans Train-it : Réglages, Connexions, Google Agenda, **Connecter**. Coller les deux valeurs, puis donner l'accès dans le navigateur.
 
 Pour lire un autre agenda que le principal, copier son identifiant dans Google Agenda : paramètres de cet agenda, « Intégrer l'agenda », « ID de l'agenda ».
 

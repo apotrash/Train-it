@@ -4,6 +4,7 @@ import { Aujourdhui } from "./ecrans/Aujourdhui.tsx";
 import { Courses } from "./ecrans/Courses.tsx";
 import { Moi } from "./ecrans/Moi.tsx";
 import { Planning } from "./ecrans/Planning.tsx";
+import { Reglages } from "./ecrans/Reglages.tsx";
 import { Secours } from "./ecrans/Restauration.tsx";
 import { Sorties } from "./ecrans/Sorties.tsx";
 import { useAvis } from "./systeme/avis.ts";
@@ -16,7 +17,7 @@ import { useRequete } from "./systeme/requetes.ts";
 import { Message } from "./ui/index.tsx";
 
 const RUBRIQUES = ["Aujourd'hui", "Planning", "Sorties", "Courses", "Moi"] as const;
-type Rubrique = (typeof RUBRIQUES)[number];
+type Rubrique = (typeof RUBRIQUES)[number] | "Réglages";
 
 /** L'app reste ouverte des semaines : le jour change sans la relancer. */
 function useJour() {
@@ -75,7 +76,7 @@ export function App() {
 
   useEffect(() => {
     const clavier = (e: KeyboardEvent) => {
-      const r = RUBRIQUES[Number(e.key) - 1];
+      const r = e.key === "," ? "Réglages" : RUBRIQUES[Number(e.key) - 1];
       if (!e.metaKey || !r) return;
       e.preventDefault();
       setRubrique(r);
@@ -128,6 +129,14 @@ export function App() {
             {r === "Courses" && signales > 0 && ` (${signales})`}
           </button>
         ))}
+        <button
+          type="button"
+          className="bas"
+          aria-current={rubrique === "Réglages" ? "page" : undefined}
+          onClick={() => aller("Réglages")}
+        >
+          Réglages
+        </button>
       </nav>
       <main className="page">
         <Garde key={rubrique} secours={<Message>Cette page ne peut pas s'afficher.</Message>}>
@@ -137,7 +146,8 @@ export function App() {
             <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
           )}
           {rubrique === "Courses" && <Courses jour={jour} />}
-          {rubrique === "Moi" && <Moi />}
+          {rubrique === "Moi" && <Moi jour={jour} />}
+          {rubrique === "Réglages" && <Reglages jour={jour} />}
         </Garde>
       </main>
       {survol && <div className="depot">Dépose tes fichiers FIT</div>}
