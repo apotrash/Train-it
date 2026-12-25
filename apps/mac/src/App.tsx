@@ -1,9 +1,11 @@
+import type { Jour } from "@train-it/domaine";
 import { lire, marquerManquees, recalculerAnciennes } from "@train-it/donnees";
 import { useEffect, useState } from "react";
 import { Aujourdhui } from "./ecrans/Aujourdhui.tsx";
 import { Courses } from "./ecrans/Courses.tsx";
 import { Moi } from "./ecrans/Moi.tsx";
 import { Planning } from "./ecrans/Planning.tsx";
+import { Recherche } from "./ecrans/Recherche.tsx";
 import { type PageReglages, Reglages } from "./ecrans/Reglages.tsx";
 import { Secours } from "./ecrans/Restauration.tsx";
 import { Sorties } from "./ecrans/Sorties.tsx";
@@ -17,7 +19,9 @@ import { useRequete } from "./systeme/requetes.ts";
 import { Message } from "./ui/index.tsx";
 
 const RUBRIQUES = ["Aujourd'hui", "Planning", "Sorties", "Courses", "Moi"] as const;
-type Rubrique = (typeof RUBRIQUES)[number] | "Réglages";
+type Rubrique = (typeof RUBRIQUES)[number] | "Recherche et aide" | "Réglages";
+
+const RACCOURCIS: Record<string, Rubrique> = { ",": "Réglages", k: "Recherche et aide" };
 
 /** L'app reste ouverte des semaines : le jour change sans la relancer. */
 function useJour() {
@@ -38,6 +42,7 @@ export function App() {
   const jour = useJour();
   const [rubrique, setRubrique] = useState<Rubrique>("Aujourd'hui");
   const [pageReglages, setPageReglages] = useState<PageReglages>();
+  const [semaine, setSemaine] = useState<Jour>();
   const [sortie, setSortie] = useState<string | null>(null);
   const [resultats, setResultats] = useState<Resultat[]>([]);
   const [survol, setSurvol] = useState(false);
@@ -52,6 +57,7 @@ export function App() {
   const aller = (r: Rubrique, page?: PageReglages) => {
     setRubrique(r);
     setPageReglages(page);
+    setSemaine(undefined);
     setSortie(null);
     setResultats([]);
   };
@@ -78,11 +84,12 @@ export function App() {
 
   useEffect(() => {
     const clavier = (e: KeyboardEvent) => {
-      const r = e.key === "," ? "Réglages" : RUBRIQUES[Number(e.key) - 1];
+      const r = RACCOURCIS[e.key] ?? RUBRIQUES[Number(e.key) - 1];
       if (!e.metaKey || !r) return;
       e.preventDefault();
       setRubrique(r);
       setPageReglages(undefined);
+      setSemaine(undefined);
       setSortie(null);
     };
     window.addEventListener("keydown", clavier);
@@ -132,24 +139,36 @@ export function App() {
             {r === "Courses" && signales > 0 && ` (${signales})`}
           </button>
         ))}
-        <button
-          type="button"
-          className="bas"
-          aria-current={rubrique === "Réglages" ? "page" : undefined}
-          onClick={() => aller("Réglages")}
-        >
-          Réglages
-        </button>
+        <div className="bas">
+          {(["Recherche et aide", "Réglages"] as const).map((r) => (
+            <button type="button" key={r} aria-current={r === rubrique ? "page" : undefined} onClick={() => aller(r)}>
+              {r}
+            </button>
+          ))}
+        </div>
       </nav>
       <main className="page">
         <Garde key={rubrique} secours={<Message>Cette page ne peut pas s'afficher.</Message>}>
           {rubrique === "Aujourd'hui" && <Aujourdhui jour={jour} ouvrirSortie={ouvrirSortie} aller={aller} />}
-          {rubrique === "Planning" && <Planning jour={jour} />}
+          {rubrique === "Planning" && <Planning jour={jour} premiere={semaine} />}
           {rubrique === "Sorties" && (
             <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
           )}
           {rubrique === "Courses" && <Courses jour={jour} />}
           {rubrique === "Moi" && <Moi jour={jour} />}
+          {rubrique === "Recherche et aide" && (
+            <Recherche
+              ouvrir={{
+                sortie: ouvrirSortie,
+                semaine: (j) => {
+                  aller("Planning");
+                  setSemaine(j);
+                },
+                courses: () => aller("Courses"),
+                reglages: (p) => aller("Réglages", p),
+              }}
+            />
+          )}
           {rubrique === "Réglages" && <Reglages jour={jour} premiere={pageReglages} />}
         </Garde>
       </main>

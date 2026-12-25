@@ -10,7 +10,7 @@ import { Disponibilites } from "./Disponibilites.tsx";
 import { MesDonnees } from "./MesDonnees.tsx";
 import { Sauvegarde } from "./Sauvegarde.tsx";
 
-const PAGES = [
+export const PAGES_REGLAGES = [
   "Disponibilités",
   "Connexions",
   "Entraînement",
@@ -20,7 +20,7 @@ const PAGES = [
   "À propos",
 ] as const;
 
-export type PageReglages = (typeof PAGES)[number];
+export type PageReglages = (typeof PAGES_REGLAGES)[number];
 /** Ouvre une rubrique, et la page voulue dans les réglages. */
 export type Aller = (...ou: ["Courses"] | ["Réglages", PageReglages]) => void;
 
@@ -28,7 +28,7 @@ export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; p
   const [page, setPage] = useState(premiere);
   return (
     <Page titre="Réglages">
-      <Onglets noms={PAGES} actuel={page} choisir={setPage} />
+      <Onglets noms={PAGES_REGLAGES} actuel={page} choisir={setPage} />
       {page === "Disponibilités" && <MesDisponibilites jour={jour} />}
       {page === "Connexions" && <Connexions />}
       {page === "Entraînement" && <Seuils />}

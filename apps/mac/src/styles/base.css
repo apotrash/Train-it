@@ -8,7 +8,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 
 .app { display: grid; grid-template-columns: var(--menu) 1fr; height: 100vh; }
 .menu { background: var(--fond-discret); border-right: 1px solid var(--bord); padding: var(--e3) var(--e2); display: flex; flex-direction: column; gap: var(--e1); }
-.menu .bas { margin-top: auto; }
+.menu .bas { margin-top: auto; display: flex; flex-direction: column; gap: var(--e1); }
 .menu button, .onglets button { border: 0; background: none; text-align: left; min-height: var(--hauteur-bouton); padding: 0 var(--e2); border-radius: var(--arrondi); }
 .onglets button[aria-current] { background: var(--fond-discret); font-weight: 600; }
 .menu button[aria-current] { background: var(--fond); font-weight: 600; }
