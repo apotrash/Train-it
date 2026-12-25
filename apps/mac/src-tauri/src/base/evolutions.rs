@@ -8,7 +8,10 @@ use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 use std::path::Path;
 
-pub const EVOLUTIONS: &[(&str, &str)] = &[("0001_socle", include_str!("../../migrations/0001_socle.sql"))];
+pub const EVOLUTIONS: &[(&str, &str)] = &[
+    ("0001_socle", include_str!("../../migrations/0001_socle.sql")),
+    ("0002_courses", include_str!("../../migrations/0002_courses.sql")),
+];
 
 const COPIES_GARDEES: usize = 3;
 

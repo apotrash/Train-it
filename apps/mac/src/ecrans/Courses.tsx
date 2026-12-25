@@ -1,32 +1,77 @@
-import { type Course, type Jour, joursEntre } from "@train-it/domaine";
-import { enregistrerCourse, lire, retablir, supprimer } from "@train-it/donnees";
-import { useState } from "react";
+import {
+  type AlerteCourse,
+  alertesCourse,
+  CHAMPS_COURSE,
+  type Course,
+  type Decompte,
+  decompte,
+  type Jour,
+  lundi,
+  rappels,
+} from "@train-it/domaine";
+import {
+  attacherTrace,
+  cocherRappel,
+  deciderChangement,
+  lire,
+  proposerChangements,
+  relireCourse,
+  retablir,
+  supprimer,
+} from "@train-it/donnees";
+import { lazy, Suspense, useState } from "react";
+import { lirePdf, lireSite, rangerGpx } from "../systeme/courses.ts";
+import { Garde } from "../systeme/Garde.tsx";
 import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
-import { dateLongue, km, metres } from "../textes.ts";
-import { Bloc, Bouton, Champ, Choix, Discret, Formulaire, Ligne, Liste, Page, Selon } from "../ui/index.tsx";
+import { CHAMPS, date, instant, PHASES, RAPPELS, texteAlerteCourse, valeurCourse } from "../textes.ts";
+import { Bloc, Bouton, Discret, Fichier, Ligne, Liste, Message, Page, Repli, Selon } from "../ui/index.tsx";
+import { AjoutCourse } from "./AjoutCourse.tsx";
+import { type Brouillon, FicheCourse, ROLES, texteSource } from "./FicheCourse.tsx";
 
-const A_COMPLETER = "à compléter";
-const ROLES = { principale: "Course principale", etape: "Course d'étape" };
+const TraceCourse = lazy(() => import("./TraceCourse.tsx"));
+
+type CourseSuivie = Course & { decompte: Decompte | null; alertes: AlerteCourse[] };
+
+async function tableau(jour: Jour): Promise<CourseSuivie[]> {
+  const [courses, sorties, depart] = await Promise.all([
+    lire.courses(base),
+    lire.sorties(base),
+    lire.reglage(base, "plan.depart", lundi(jour)),
+  ]);
+  return courses.map((c) => ({
+    ...c,
+    decompte: decompte(c, depart, jour),
+    alertes: alertesCourse(c, courses, sorties, jour),
+  }));
+}
+
+type Edition = { ajout: true } | { course: Course | null; brouillon?: Brouillon };
 
 export function Courses({ jour }: { jour: Jour }) {
-  const r = useRequete("courses", () => lire.courses(base));
-  const [edition, setEdition] = useState<Course | "nouvelle" | null>(null);
+  const r = useRequete(`courses:${jour}`, () => tableau(jour));
+  const [edition, setEdition] = useState<Edition | null>(null);
   const [supprimee, setSupprimee] = useState<Course | null>(null);
+  const fermer = () => setEdition(null);
   return (
     <Page
       titre="Courses"
       action={
-        <Bouton principal onClick={() => setEdition("nouvelle")}>
+        <Bouton principal onClick={() => setEdition({ ajout: true })}>
           Ajouter une course
         </Bouton>
       }
     >
-      {edition && (
-        <Fiche
-          key={edition === "nouvelle" ? "" : edition.id}
-          course={edition === "nouvelle" ? null : edition}
-          fermer={() => setEdition(null)}
+      {edition && "ajout" in edition && (
+        <AjoutCourse remplir={(brouillon) => setEdition({ course: null, brouillon })} fermer={fermer} />
+      )}
+      {edition && "course" in edition && (
+        <FicheCourse
+          key={edition.course?.id ?? ""}
+          course={edition.course}
+          brouillon={edition.brouillon}
+          role={r.etat === "pret" && r.donnees.some((c) => c.role === "principale") ? "etape" : "principale"}
+          fermer={fermer}
         />
       )}
       {supprimee && (
@@ -43,24 +88,12 @@ export function Courses({ jour }: { jour: Jour }) {
             <Liste
               elements={courses}
               rendu={(c) => (
-                <div className="ligne entre">
-                  <div>
-                    <p>
-                      {c.nom}, {dateLongue(c.jour)} {c.jour.slice(0, 4)}
-                      {c.jour >= jour && `, dans ${joursEntre(jour, c.jour)} jours`}
-                    </p>
-                    <Discret>
-                      {ROLES[c.role]}. Distance : {c.distance_m === null ? A_COMPLETER : km(c.distance_m)}. Dénivelé :{" "}
-                      {c.denivele_m === null ? A_COMPLETER : metres(c.denivele_m)}.
-                    </Discret>
-                  </div>
-                  <Ligne>
-                    <Bouton onClick={() => setEdition(c)}>Modifier</Bouton>
-                    <Bouton onClick={() => supprimer(base, "courses", c.id).then(() => setSupprimee(c))}>
-                      Supprimer
-                    </Bouton>
-                  </Ligne>
-                </div>
+                <UneCourse
+                  c={c}
+                  jour={jour}
+                  modifier={() => setEdition({ course: c })}
+                  retirer={() => supprimer(base, "courses", c.id).then(() => setSupprimee(c))}
+                />
               )}
             />
           )}
@@ -70,50 +103,140 @@ export function Courses({ jour }: { jour: Jour }) {
   );
 }
 
-function Fiche({ course, fermer }: { course: Course | null; fermer: () => void }) {
-  const envoyer = async (f: FormData) => {
-    const nombre = (nom: string, facteur: number) => (f.get(nom) ? Number(f.get(nom)) * facteur : null);
-    const champs = {
-      nom: String(f.get("nom")).trim(),
-      jour: String(f.get("jour")),
-      role: f.get("role") as Course["role"],
-      lieu: String(f.get("lieu")).trim() || null,
-      heure_depart: String(f.get("heure")) || null,
-      distance_m: nombre("distance", 1000),
-      denivele_m: nombre("denivele", 1),
-      temps_max_s: nombre("temps_max", 3600),
-    };
-    await enregistrerCourse(base, champs, course?.id);
-    fermer();
+type PropsCourse = { c: CourseSuivie; jour: Jour; modifier: () => void; retirer: () => Promise<unknown> };
+function UneCourse({ c, jour, modifier, retirer }: PropsCourse) {
+  const [ouverte, setOuverte] = useState(false);
+  return (
+    <div className="pile">
+      <div className="ligne entre">
+        <div>
+          <p>
+            {c.nom}, {date(c.jour)}
+            {c.decompte && `, dans ${c.decompte.jours} jours`}
+          </p>
+          <Discret>
+            {ROLES[c.role]}. Distance : {valeurCourse("distance_m", c.distance_m)}. Dénivelé :{" "}
+            {valeurCourse("denivele_m", c.denivele_m)}.{c.decompte && ` ${c.decompte.semaines} semaines pleines.`}
+            {c.decompte?.phase && c.role === "principale" && ` Phase ${PHASES[c.decompte.phase]}.`}
+            {c.objectif && ` Objectif : ${c.objectif}.`}
+          </Discret>
+        </div>
+        <Ligne>
+          <Bouton onClick={() => setOuverte(!ouverte)}>{ouverte ? "Fermer la fiche" : "Voir la fiche"}</Bouton>
+          <Bouton onClick={modifier}>Modifier</Bouton>
+          <Bouton onClick={retirer}>Supprimer</Bouton>
+        </Ligne>
+      </div>
+      {c.alertes.map((a) => (
+        <Message key={texteAlerteCourse(a)}>{texteAlerteCourse(a)}</Message>
+      ))}
+      <Changements c={c} />
+      {c.jour >= jour && <Rappels c={c} jour={jour} />}
+      {ouverte && <Detail c={c} jour={jour} />}
+    </div>
+  );
+}
+
+function Changements({ c }: { c: Course }) {
+  return c.changements.map((ch) => (
+    <div key={ch.champ} className="pile serre">
+      <Message>
+        {CHAMPS[ch.champ]} : {valeurCourse(ch.champ, c[ch.champ])} dans ta fiche, {valeurCourse(ch.champ, ch.apres)}{" "}
+        selon l'organisateur.
+      </Message>
+      <Discret>{texteSource(ch.source)}</Discret>
+      <Ligne>
+        <Bouton onClick={() => deciderChangement(base, c, ch, true)}>Accepter</Bouton>
+        <Bouton onClick={() => deciderChangement(base, c, ch, false)}>Garder ma valeur</Bouton>
+      </Ligne>
+    </div>
+  ));
+}
+
+function Rappels({ c, jour }: { c: Course; jour: Jour }) {
+  const liste = rappels(c);
+  const restants = liste.filter((r) => !r.fait);
+  const enRetard = restants.filter((r) => r.jour !== null && r.jour < jour).length;
+  return (
+    <Repli
+      titre={
+        restants.length === 0
+          ? "Tout est prêt"
+          : `À préparer : ${restants.length} sur ${liste.length} à faire${enRetard > 0 ? `, dont ${enRetard} en retard` : ""}`
+      }
+    >
+      {liste.map((r) => (
+        <Ligne key={r.nature}>
+          <p>
+            {RAPPELS[r.nature]}
+            {r.jour ? `, avant le ${date(r.jour)}` : ", date de clôture à compléter"}
+            {r.fait ? ", fait" : r.jour && r.jour < jour ? ", en retard" : ""}
+          </p>
+          <Bouton onClick={() => cocherRappel(base, c, r.nature, !r.fait)}>{r.fait ? "Pas fait" : "Fait"}</Bouton>
+        </Ligne>
+      ))}
+    </Repli>
+  );
+}
+
+function Detail({ c, jour }: { c: Course; jour: Jour }) {
+  const [dit, setDit] = useState<string | null>(null);
+  const relire = async () => {
+    setDit("Lecture du site en cours. Cela peut prendre quelques minutes.");
+    try {
+      const lue = await relireCourse(base, c, lireSite, new Date().toISOString());
+      setDit(lue ? "Site relu. Les changements, s'il y en a, attendent ton accord." : "Ce site ne se lit pas.");
+    } catch (e) {
+      setDit(null);
+      throw e;
+    }
+  };
+  const completer = async (f: File) => {
+    setDit("Lecture du PDF en cours.");
+    try {
+      const n = await proposerChangements(base, c, await lirePdf(c.nom, f));
+      setDit(n === 0 ? "Rien de nouveau dans ce PDF." : "Les informations trouvées attendent ton accord.");
+    } catch (e) {
+      setDit(null);
+      throw e;
+    }
+  };
+  const tracer = async (f: File) => {
+    const g = await rangerGpx(f);
+    await attacherTrace(base, c, g.trace, g, new Date().toISOString());
   };
   return (
-    <Bloc titre={course ? "Modifier la course" : "Nouvelle course"}>
-      <Formulaire envoyer={envoyer} action="Enregistrer" annuler={fermer}>
-        <Ligne>
-          <Champ nom="nom" libelle="Nom" valeur={course?.nom} requis />
-          <Champ nom="jour" libelle="Date" type="date" valeur={course?.jour} requis />
-          <Choix nom="role" libelle="Rôle" valeur={course?.role} options={ROLES} />
-          <Champ nom="lieu" libelle="Lieu de départ" valeur={course?.lieu} />
-          <Champ nom="heure" libelle="Heure de départ" type="time" valeur={course?.heure_depart} />
-          <Champ
-            nom="distance"
-            libelle="Distance en km"
-            type="number"
-            min={0}
-            step="any"
-            valeur={course?.distance_m && course.distance_m / 1000}
-          />
-          <Champ nom="denivele" libelle="Dénivelé positif en m" type="number" min={0} valeur={course?.denivele_m} />
-          <Champ
-            nom="temps_max"
-            libelle="Temps maximal en heures"
-            type="number"
-            min={0}
-            step="any"
-            valeur={course?.temps_max_s && course.temps_max_s / 3600}
-          />
-        </Ligne>
-      </Formulaire>
-    </Bloc>
+    <>
+      <dl className="donnees">
+        {CHAMPS_COURSE.filter((n) => n !== "nom").map((n) => (
+          <div key={n}>
+            <dt>{CHAMPS[n]}</dt>
+            <dd>{valeurCourse(n, c[n])}</dd>
+            {c.sources[n] && <Discret>{texteSource(c.sources[n])}</Discret>}
+          </div>
+        ))}
+      </dl>
+      <Discret>
+        Site : {c.site ?? "à compléter"}.
+        {c.relue_le && ` ${c.relecture_reussie ? "Relu" : "Lecture manquée"} le ${instant(c.relue_le)}.`}
+      </Discret>
+      {dit && <p role="status">{dit}</p>}
+      <Ligne>
+        {c.site && c.jour >= jour && <Bouton onClick={relire}>Relire le site</Bouton>}
+        <Fichier accepte=".pdf,application/pdf" choisir={completer}>
+          Compléter avec un PDF
+        </Fichier>
+        <Fichier accepte=".gpx" choisir={tracer}>
+          {c.trace ? "Remplacer la trace GPX" : "Ajouter la trace GPX"}
+        </Fichier>
+      </Ligne>
+      {c.trace && (
+        <Garde secours={<Message>La trace ne peut pas s'afficher.</Message>}>
+          <Suspense fallback={<Discret>Chargement</Discret>}>
+            <TraceCourse key={c.trace} empreinte={c.trace} />
+          </Suspense>
+        </Garde>
+      )}
+    </>
   );
 }

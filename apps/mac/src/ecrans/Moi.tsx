@@ -4,6 +4,7 @@ import { sauvegarde, systeme } from "../systeme/pont.ts";
 import { relireTout, useRequete } from "../systeme/requetes.ts";
 import { instant } from "../textes.ts";
 import { Bloc, Bouton, Champ, Discret, Formulaire, Ligne, Message, Page, Selon } from "../ui/index.tsx";
+import { CleClaude } from "./CleClaude.tsx";
 import { Restauration } from "./Restauration.tsx";
 
 export function Moi() {
@@ -38,6 +39,7 @@ export function Moi() {
           }
         </Selon>
       </Bloc>
+      <CleClaude />
       <Sauvegarde />
       <Bloc titre="Ce Mac">
         <Selon de={etat}>

@@ -26,7 +26,7 @@ export default function Trace({ id, ouverture }: { id: string; ouverture: number
   );
 }
 
-function Carte({ m, surOuverture }: { m: Mesures; surOuverture: (c: CarteSortie | null) => void }) {
+export function Carte({ m, surOuverture }: { m: Mesures; surOuverture: (c: CarteSortie | null) => void }) {
   const cadre = useRef<HTMLDivElement>(null);
   const [carte, setCarte] = useState<CarteSortie | null>(null);
   const [relief, setRelief] = useState(false);
@@ -55,7 +55,7 @@ function Carte({ m, surOuverture }: { m: Mesures; surOuverture: (c: CarteSortie 
     };
   }, [m, situee]);
 
-  if (!situee) return <Discret>Cette sortie n'a pas de position GPS.</Discret>;
+  if (!situee) return <Discret>Aucune position GPS.</Discret>;
   if (impossible) return <Message>La carte ne peut pas s'afficher sur cet appareil.</Message>;
   return (
     <Bloc titre="Carte">

@@ -47,7 +47,8 @@ export function marquerAberrants(m: Mesures): number {
   return ecartes;
 }
 
-function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+/** Distance entre deux positions, en mètres. */
+export function distance(lat1: number, lon1: number, lat2: number, lon2: number): number {
   const r = Math.PI / 180;
   const x = (lon2 - lon1) * r * Math.cos(((lat1 + lat2) / 2) * r);
   return Math.hypot(x, (lat2 - lat1) * r) * 6_371_000;

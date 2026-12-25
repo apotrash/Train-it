@@ -2,7 +2,7 @@
  * Pièces provisoires de l'interface, sans parti pris visuel.
  * Les écrans n'utilisent que ces exports : remplacer ce dossier suffit pour poser le design system.
  */
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useId, useRef, useState } from "react";
 import { codeErreur } from "../systeme/pont.ts";
 import type { Requete } from "../systeme/requetes.ts";
 import { texteErreur } from "../textes.ts";
@@ -83,6 +83,52 @@ export function Champ({
     </label>
   );
 }
+
+export function ZoneTexte({ nom, libelle, valeur, requis }: PropsChamp & { requis?: boolean }) {
+  const id = useId();
+  return (
+    <label className="champ" htmlFor={id}>
+      {libelle}
+      <textarea id={id} name={nom} defaultValue={valeur ?? ""} required={requis} rows={4} />
+    </label>
+  );
+}
+
+/** Bouton qui ouvre le choix d'un fichier. */
+export function Fichier({
+  accepte,
+  choisir,
+  children,
+}: Enfants & { accepte: string; choisir: (f: File) => Promise<unknown> }) {
+  const champ = useRef<HTMLInputElement>(null);
+  const [erreur, setErreur] = useState<string | null>(null);
+  const prendre = async () => {
+    const f = champ.current?.files?.[0];
+    if (champ.current) champ.current.value = "";
+    if (!f) return;
+    setErreur(null);
+    try {
+      await choisir(f);
+    } catch (e) {
+      console.error(e);
+      setErreur(texteErreur(codeErreur(e)));
+    }
+  };
+  return (
+    <>
+      <input ref={champ} type="file" accept={accepte} hidden onChange={prendre} />
+      <Bouton onClick={() => champ.current?.click()}>{children}</Bouton>
+      {erreur && <Message>{erreur}</Message>}
+    </>
+  );
+}
+
+export const Repli = ({ titre, children }: Enfants & { titre: string }) => (
+  <details>
+    <summary>{titre}</summary>
+    <div className="pile">{children}</div>
+  </details>
+);
 
 export function Choix({ nom, libelle, valeur, options }: PropsChamp & { options: Record<string, string> }) {
   const id = useId();

@@ -31,12 +31,14 @@ zstd = "0.13"
 age = "0.11"
 bech32 = "0.9"
 bip39 = { version = "2", default-features = false, features = ["std", "french", "rand"] }
+anthropic = { version = "0.5", default-features = false, features = ["log", "reqwest", "rt-tokio", "rustls"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 libc = "0.2"
 security-framework = "3"
 
 [dev-dependencies]
+anthropic = { version = "0.5", features = ["test-util"] }
 tempfile = "3"
 
 [features]

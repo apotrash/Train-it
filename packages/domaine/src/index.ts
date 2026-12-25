@@ -1,4 +1,6 @@
+export * from "./courses.ts";
 export * from "./etat.ts";
+export * from "./gpx.ts";
 export * from "./indicateurs.ts";
 export * from "./plan.ts";
 export * from "./reperes.ts";

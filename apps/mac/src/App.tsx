@@ -1,5 +1,5 @@
 import { jourLocal } from "@train-it/domaine";
-import { recalculerAnciennes } from "@train-it/donnees";
+import { lire, recalculerAnciennes } from "@train-it/donnees";
 import { useEffect, useState } from "react";
 import { Aujourdhui } from "./ecrans/Aujourdhui.tsx";
 import { Courses } from "./ecrans/Courses.tsx";
@@ -7,6 +7,7 @@ import { Moi } from "./ecrans/Moi.tsx";
 import { Planning } from "./ecrans/Planning.tsx";
 import { Secours } from "./ecrans/Restauration.tsx";
 import { Sorties } from "./ecrans/Sorties.tsx";
+import { relireLesSites } from "./systeme/courses.ts";
 import { Garde } from "./systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "./systeme/importer.ts";
 import { base, codeErreur, systeme } from "./systeme/pont.ts";
@@ -43,6 +44,8 @@ export function App() {
   const secours =
     acces.etat === "erreur" && ["base_indisponible", "base_plus_recente"].includes(codeErreur(acces.erreur));
 
+  const courses = useRequete("courses:signales", () => lire.courses(base));
+  const signales = courses.etat === "pret" ? courses.donnees.reduce((n, c) => n + c.changements.length, 0) : 0;
   const aller = (r: Rubrique) => {
     setRubrique(r);
     setSortie(null);
@@ -57,6 +60,13 @@ export function App() {
     if (secours) void systeme.pret();
     else void recalculerAnciennes(base).catch(console.error);
   }, [secours]);
+
+  useEffect(() => {
+    // Attend que la séance du jour soit affichée : la relecture ne doit pas ralentir l'ouverture.
+    if (secours) return;
+    const minuterie = setTimeout(() => void relireLesSites(jour).catch(console.error), 10_000);
+    return () => clearTimeout(minuterie);
+  }, [jour, secours]);
 
   useEffect(() => {
     const clavier = (e: KeyboardEvent) => {
@@ -110,6 +120,7 @@ export function App() {
         {RUBRIQUES.map((r) => (
           <button type="button" key={r} aria-current={r === rubrique ? "page" : undefined} onClick={() => aller(r)}>
             {r}
+            {r === "Courses" && signales > 0 && ` (${signales})`}
           </button>
         ))}
       </nav>

@@ -4,7 +4,7 @@ use crate::{
     Etat,
     base::{self, Operation},
     erreur::{Erreur, Res},
-    originaux, sauvegarde, synchro, systeme,
+    ia, originaux, sauvegarde, synchro, systeme,
 };
 use chrono::Local;
 use serde_json::{Map, Value};
@@ -156,4 +156,39 @@ pub fn demarrage_auto(app: AppHandle) -> bool {
 pub fn regler_demarrage_auto(app: AppHandle, actif: bool) -> Res<()> {
     let a = app.autolaunch();
     if actif { a.enable() } else { a.disable() }.map_err(|e| Erreur::Fichier(std::io::Error::other(e.to_string())))
+}
+
+#[tauri::command(async)]
+pub fn ia_etat(e: E) -> Res<ia::Etat> {
+    ia::etat(&e.base, e.coffre.as_ref())
+}
+
+/// La clé entre par ici et ne ressort jamais.
+#[tauri::command]
+pub async fn ia_ranger_cle(e: E<'_>, cle: String) -> Res<()> {
+    ia::ranger_cle(e.coffre.as_ref(), &cle).await
+}
+
+#[tauri::command(async)]
+pub fn ia_oublier_cle(e: E) -> Res<()> {
+    ia::oublier_cle(e.coffre.as_ref())
+}
+
+#[tauri::command(async)]
+pub fn ia_regler_plafond(e: E, usd: f64) -> Res<()> {
+    ia::regler_plafond(&e.base, usd)
+}
+
+#[tauri::command]
+pub async fn course_chercher(e: E<'_>, demande: String) -> Res<Value> {
+    let client = ia::client_range(e.coffre.as_ref())?;
+    let _seul = e.ia.lock().await;
+    ia::chercher(&e.base, &client, &demande, &Local::now().date_naive().to_string()).await
+}
+
+#[tauri::command]
+pub async fn course_lire(e: E<'_>, course: String, quoi: ia::ALire) -> Res<ia::Lecture> {
+    let client = ia::client_range(e.coffre.as_ref())?;
+    let _seul = e.ia.lock().await;
+    ia::lire(&e.base, &client, &course, &quoi).await
 }

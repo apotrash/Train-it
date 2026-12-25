@@ -4,17 +4,25 @@ import {
   adapter,
   ajouterJours,
   analyser,
+  type Changement,
   type Course,
+  changements,
+  controler,
   type EtatDuJour,
   etatDuJour,
   type Jour,
+  type Lecture,
   type Mesures,
+  type NatureRappel,
   type NomIndicateur,
   REGLE_ETAT,
   type Ressenti,
+  relectureDue,
   type Seance,
   type Sortie,
+  type Source,
   seanceRealisee,
+  type Trace,
   VERSIONS,
   verifierSeance,
 } from "@train-it/domaine";
@@ -96,8 +104,10 @@ export const supprimer = (b: Base, table: "seances" | "courses" | "sorties", id:
 export const retablir = (b: Base, table: "seances" | "courses" | "sorties", id: string) =>
   b.ecrire([{ action: "retablir", table, id }]);
 
+export type NouvelleCourse = Pick<Course, "nom" | "jour" | "role"> & Partial<Omit<Course, "id">>;
+
 /** Désigner une course principale fait de l'ancienne une course d'étape. */
-export async function enregistrerCourse(b: Base, champs: Omit<Course, "id">, id?: string): Promise<string> {
+export async function enregistrerCourse(b: Base, champs: NouvelleCourse, id?: string): Promise<string> {
   const ops: Operation[] = [];
   if (champs.role === "principale") {
     for (const c of await lire.courses(b)) {
@@ -108,6 +118,74 @@ export async function enregistrerCourse(b: Base, champs: Omit<Course, "id">, id?
   }
   ops.push({ action: "enregistrer", table: "courses", ...(id ? { id } : {}), champs });
   return (await b.ecrire(ops)).at(-1)!;
+}
+
+const changerCourse = (b: Base, id: string, champs: Partial<Course>) =>
+  b.ecrire([{ action: "enregistrer", table: "courses", id, champs: champs as Record<string, Valeur> }]);
+
+export const cocherRappel = (b: Base, c: Course, nature: NatureRappel, fait: boolean) =>
+  changerCourse(b, c.id, {
+    rappels_faits: fait ? [...new Set([...c.rappels_faits, nature])] : c.rappels_faits.filter((n) => n !== nature),
+  });
+
+/** Relit le site d'une course. Rien ne change dans la fiche : les écarts attendent la décision de la personne. */
+export async function relireCourse(b: Base, c: Course, lireSite: LireSite, instant: string): Promise<boolean> {
+  const l = await lireSite(c);
+  // La lecture dure parfois des minutes : la fiche a pu changer entre-temps.
+  const actuelle = (await lire.courses(b)).find((x) => x.id === c.id);
+  if (!actuelle) return l !== null;
+  await changerCourse(b, c.id, {
+    relue_le: instant,
+    relecture_reussie: l !== null,
+    // Une relecture manquée garde les changements déjà signalés.
+    ...(l && { changements: changements(actuelle, controler(l), l) }),
+  });
+  return l !== null;
+}
+
+/** Met en attente ce qu'un document dit de différent, en plus des écarts déjà signalés. Rend leur nombre. */
+export async function proposerChangements(b: Base, c: Course, l: Lecture): Promise<number> {
+  const trouves = changements(c, controler(l), l);
+  const autres = c.changements.filter((x) => trouves.every((t) => t.champ !== x.champ));
+  await changerCourse(b, c.id, { changements: [...autres, ...trouves] });
+  return trouves.length;
+}
+
+/** Rend `null` si le site ne peut pas être lu. Toute autre panne arrête la relecture, qui reprendra plus tard. */
+export type LireSite = (c: Course) => Promise<Lecture | null>;
+
+export async function relireCoursesDues(b: Base, jour: Jour, lireSite: LireSite, instant: string): Promise<void> {
+  for (const c of await lire.courses(b)) {
+    if (relectureDue(c, jour)) await relireCourse(b, c, lireSite, instant);
+  }
+}
+
+/** Accepter change la fiche, donc le décompte et les phases. Refuser garde la valeur et ne la propose plus. */
+export function deciderChangement(b: Base, c: Course, ch: Changement, accepte: boolean): Promise<string[]> {
+  const { champ, apres, source } = ch;
+  const actuelle = c.sources[champ] ?? { page: null, lu_le: source.lu_le, extrait: null, verifie: true };
+  return changerCourse(b, c.id, {
+    ...(accepte && { [champ]: apres }),
+    sources: { ...c.sources, [champ]: accepte ? source : { ...actuelle, refusee: apres } },
+    changements: c.changements.filter((x) => x.champ !== champ),
+  });
+}
+
+/** Attache la trace. Elle complète la distance et le dénivelé absents, sans remplacer ceux qui sont connus. */
+export function attacherTrace(
+  b: Base,
+  c: Course,
+  t: Trace,
+  fichier: { nom: string; empreinte: string },
+  instant: string,
+) {
+  const source: Source = { page: fichier.nom, lu_le: instant, extrait: null, verifie: true };
+  const manque = (["distance_m", "denivele_m"] as const).filter((n) => c[n] === null && t[n] !== null);
+  return changerCourse(b, c.id, {
+    trace: fichier.empreinte,
+    ...Object.fromEntries(manque.map((n) => [n, Math.round(t[n]!)])),
+    sources: { ...c.sources, ...Object.fromEntries(manque.map((n) => [n, source])) },
+  });
 }
 
 type SaisieRessenti = Partial<Omit<Ressenti, "jour" | "moment" | "sortie_id">>;

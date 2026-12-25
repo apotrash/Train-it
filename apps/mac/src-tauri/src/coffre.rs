@@ -5,6 +5,8 @@ use crate::erreur::Res;
 pub trait Coffre: Send + Sync {
     fn lire(&self, cle: &str) -> Res<Option<String>>;
     fn ranger(&self, cle: &str, secret: &str) -> Res<()>;
+    /// Sans erreur si la clé est absente.
+    fn effacer(&self, cle: &str) -> Res<()>;
 }
 
 #[cfg(target_os = "macos")]
@@ -31,6 +33,13 @@ impl Coffre for Trousseau {
         security_framework::passwords::set_generic_password(Self::SERVICE, cle, secret.as_bytes())
             .map_err(|e| crate::erreur::Erreur::Trousseau(e.to_string()))
     }
+
+    fn effacer(&self, cle: &str) -> Res<()> {
+        match security_framework::passwords::delete_generic_password(Self::SERVICE, cle) {
+            Err(e) if e.code() != Self::ABSENT => Err(crate::erreur::Erreur::Trousseau(e.to_string())),
+            _ => Ok(()),
+        }
+    }
 }
 
 /// Pour les tests et le développement hors Mac : tout s'efface à la fermeture.
@@ -46,6 +55,11 @@ impl Coffre for Memoire {
 
     fn ranger(&self, cle: &str, secret: &str) -> Res<()> {
         self.0.lock().unwrap().insert(cle.into(), secret.into());
+        Ok(())
+    }
+
+    fn effacer(&self, cle: &str) -> Res<()> {
+        self.0.lock().unwrap().remove(cle);
         Ok(())
     }
 }
