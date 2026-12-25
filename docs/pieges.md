@@ -12,8 +12,11 @@
 | Mémoire entre 0,6 et 2 Go sans cause connue (même test)                                     | Une seule carte à la fois, cache borné, relevé toutes les 10 minutes dans `memoire.csv` |
 | 120 images par seconde demandent un réglage privé de WebKit                                 | Non utilisé : l'app vise 60 images par seconde                                          |
 | Sans certificat, macOS peut redemander l'accès au trousseau après une mise à jour           | À vérifier sur Mac ; un certificat local gratuit réglerait la question                  |
-| Un client `reqwest` bloquant s'arrête s'il est créé dans une commande `async`               | Passer par `en_fond` (`commandes.rs`)                                                   |
-| Google supprime un client inutilisé pendant six mois                                        | Une lecture par heure suffit ; sinon en créer un nouveau                                |
 | Le module de notification de Tauri 2 n'affiche plus rien sur les macOS récents, sans erreur | `avis_mac.rs` appelle `UNUserNotificationCenter`                                        |
 | `UNUserNotificationCenter` arrête le programme hors d'une app installée                     | Vérifier l'identifiant de l'app avant l'appel                                           |
 | Aucun pilote de test pour WKWebView                                                         | Parcours complet sous Linux, ouverture vérifiée sur Mac                                 |
+| Une commande Rust qui attend le réseau avec `block_on` arrête l'app                         | Écrire une commande `async`, comme `course_lire`                                        |
+| L'API ne lit pas les pages affichées par JavaScript ni celles que `robots.txt` refuse       | Erreur `site_illisible` : proposer le PDF ou le texte collé                             |
+| Avec les outils web récents, l'IA filtre les pages avant de les rendre                      | `allowed_callers: direct`, sinon les extraits ne peuvent plus être contrôlés            |
+| Un client `reqwest` bloquant s'arrête s'il est créé dans une commande `async`               | Passer par `en_fond` (`commandes.rs`)                                                   |
+| Google supprime un client inutilisé pendant six mois                                        | Une lecture par heure suffit ; sinon en créer un nouveau                                |

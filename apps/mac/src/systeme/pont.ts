@@ -1,6 +1,7 @@
 /** Seul fichier qui parle à Rust. L'app iPhone aura le sien, avec les mêmes fonctions. */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
+import type { Lecture } from "@train-it/domaine";
 import type { Base } from "@train-it/donnees";
 
 export const base: Base = {
@@ -69,6 +70,31 @@ export const systeme = {
   /** Montre la fenêtre et rend le temps d'ouverture en millisecondes. */
   pret: () => invoke<number>("pret"),
   resumeDuJour: (texte: string) => invoke<void>("resume_du_jour", { texte }),
+};
+
+export type EtatIa = { cle_presente: boolean; depense_usd: number; plafond_usd: number };
+export type CourseTrouvee = {
+  nom: string;
+  jour: string;
+  lieu: string;
+  distance_km: string;
+  denivele_m: string;
+  site: string;
+};
+export type ALire =
+  | { type: "site"; adresse: string }
+  | { type: "texte"; texte: string }
+  | { type: "document"; empreinte: string; nom: string };
+
+/** La clé part vers le trousseau et ne revient jamais ici. */
+export const ia = {
+  etat: () => invoke<EtatIa>("ia_etat"),
+  rangerCle: (cle: string) => invoke<void>("ia_ranger_cle", { cle }),
+  oublierCle: () => invoke<void>("ia_oublier_cle"),
+  reglerPlafond: (usd: number) => invoke<void>("ia_regler_plafond", { usd }),
+  chercherCourse: (demande: string) =>
+    invoke<{ courses: CourseTrouvee[] }>("course_chercher", { demande }).then((r) => r.courses),
+  lireCourse: (course: string, quoi: ALire) => invoke<Lecture>("course_lire", { course, quoi }),
 };
 
 export const surModification = (f: () => void) => listen("donnees-modifiees", f);

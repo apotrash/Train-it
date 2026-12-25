@@ -27,6 +27,15 @@
 
 - **Prévenir peu.** `avis.rs` limite à deux notifications par jour, entre 8 h et 21 h, jamais deux fois la même. Ce qui est vu dans l'app n'est pas renvoyé.
 
+## Courses et IA
+
+- **L'IA propose, le code contrôle.** `ia/` (Rust) rend les pages lues avec la réponse. `controler` ne garde une information que si son extrait figure dans la page et contient la valeur. Un PDF ne se compare pas mot à mot : ses valeurs sont marquées à vérifier.
+- **Rien ne s'enregistre seul.** Un import remplit un formulaire. Une relecture met ses écarts dans `courses.changements`, en attente d'un accord. Une valeur refusée est retenue dans sa source.
+- **Le plafond passe avant l'appel.** Chaque tâche a un coût réservé (`reserve_usd`). Si le reste du mois ne le couvre pas, l'appel n'a pas lieu. Chaque appel laisse son coût dans `ia_appels`, jamais son contenu.
+- **La clé entre et ne ressort pas.** Elle est vérifiée puis rangée dans le trousseau ; l'écran sait seulement si elle existe.
+- Les calendriers de courses sont bloqués (`CALENDRIERS`) : leurs conditions interdisent la collecte ou n'ont pas été vérifiées.
+- Changer de modèle : `MODELE` et les prix juste en dessous, dans `ia/mod.rs`.
+
 ## Brancher un service
 
 1. Écrire un `Connecteur` dans son propre fichier Rust. Il ne connaît que la base et son service.

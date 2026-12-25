@@ -23,6 +23,24 @@ pub enum Erreur {
     SauvegardeIllisible(String),
     #[error("trousseau : {0}")]
     Trousseau(String),
+    #[error("aucune clé Claude")]
+    CleAbsente,
+    #[error("la clé Claude est refusée")]
+    CleRefusee,
+    #[error("le compte Claude n'a plus de crédits")]
+    CreditsEpuises,
+    #[error("le plafond de dépense du mois est atteint")]
+    PlafondAtteint,
+    #[error("réseau : {0}")]
+    Reseau(String),
+    #[error("service Claude : {0}")]
+    IaIndisponible(String),
+    #[error("réponse inexploitable : {0}")]
+    ReponseInexploitable(String),
+    #[error("aucune page du site n'a pu être lue")]
+    SiteIllisible,
+    #[error("PDF attendu, de 20 Mo au plus")]
+    DocumentRefuse,
     #[error("identifiants refusés : {0}")]
     IdentifiantsRefuses(String),
     #[error("autorisation refusée : {0}")]
@@ -54,6 +72,15 @@ impl Erreur {
             Self::DossierAbsent(_) => "dossier_absent",
             Self::SauvegardeIllisible(_) => "sauvegarde_illisible",
             Self::Trousseau(_) => "trousseau",
+            Self::CleAbsente => "cle_absente",
+            Self::CleRefusee => "cle_refusee",
+            Self::CreditsEpuises => "credits_epuises",
+            Self::PlafondAtteint => "plafond_atteint",
+            Self::Reseau(_) => "reseau",
+            Self::IaIndisponible(_) => "ia_indisponible",
+            Self::ReponseInexploitable(_) => "reponse_inexploitable",
+            Self::SiteIllisible => "site_illisible",
+            Self::DocumentRefuse => "document_refuse",
             Self::IdentifiantsRefuses(_) => "identifiants_refuses",
             Self::AutorisationRefusee(_) => "autorisation_refusee",
             Self::ConnexionAbandonnee => "connexion_abandonnee",

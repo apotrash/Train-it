@@ -4,6 +4,7 @@ mod base;
 mod coffre;
 mod commandes;
 mod erreur;
+mod ia;
 mod originaux;
 mod sauvegarde;
 mod synchro;
@@ -35,6 +36,8 @@ pub struct Etat {
     ligne_menu: Mutex<Option<MenuItem<tauri::Wry>>>,
     demande: Mutex<bool>,
     signal: Condvar,
+    /// Un seul appel à l'IA à la fois : le plafond est ainsi vérifié sur des dépenses à jour.
+    ia: tauri::async_runtime::Mutex<()>,
 }
 
 impl Etat {
@@ -98,6 +101,12 @@ pub fn lancer() {
             commandes::demarrage_auto,
             commandes::regler_demarrage_auto,
             commandes::resume_du_jour,
+            commandes::ia_etat,
+            commandes::ia_ranger_cle,
+            commandes::ia_oublier_cle,
+            commandes::ia_regler_plafond,
+            commandes::course_chercher,
+            commandes::course_lire,
         ])
         .setup(move |app| {
             // --donnees <dossier> : essais sur une base à part, sans toucher à la vraie.
@@ -118,6 +127,7 @@ pub fn lancer() {
                 ligne_menu: Mutex::new(None),
                 demande: Mutex::new(false),
                 signal: Condvar::new(),
+                ia: tauri::async_runtime::Mutex::new(()),
             };
             app.manage(etat);
             barre_des_menus(app.handle())?;

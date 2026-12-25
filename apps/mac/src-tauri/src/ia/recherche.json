@@ -1,0 +1,23 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["courses"],
+  "properties": {
+    "courses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom", "jour", "lieu", "distance_km", "denivele_m", "site"],
+        "properties": {
+          "nom": { "type": "string", "description": "Nom de l'épreuve précise, avec celui de l'événement" },
+          "jour": { "type": "string", "description": "AAAA-MM-JJ, ou vide si la date exacte n'est pas publiée" },
+          "lieu": { "type": "string" },
+          "distance_km": { "type": "string", "description": "Nombre seul, ou vide" },
+          "denivele_m": { "type": "string", "description": "Nombre seul, ou vide" },
+          "site": { "type": "string", "description": "Adresse https du site de l'organisateur, ou vide" }
+        }
+      }
+    }
+  }
+}
