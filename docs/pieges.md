@@ -1,0 +1,15 @@
+# Pièges connus
+
+| Piège                                                                             | Solution                                                                                |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| `requestAnimationFrame` ne se déclenche pas dans une fenêtre cachée               | La fenêtre s'ouvre cachée : prévenir avec `setTimeout` (`Aujourdhui.tsx`)               |
+| Effacer `train-it.db` sans `-wal` ni `-shm` fait revenir d'anciennes pages        | Déplacer les trois fichiers ensemble (`Base::remplacer`)                                |
+| MapLibre lève une erreur sans WebGL et React retire alors tout l'écran            | L'ouverture de la carte est protégée (`Trace.tsx`)                                      |
+| uPlot s'arrête au chargement si la langue du système est invalide (« C »)         | Langue fixée au français dans `main.tsx` ; `parcours` tourne avec cette langue          |
+| Une erreur d'affichage non retenue vide toute la fenêtre                          | Entourer les parties fragiles avec `Garde`                                              |
+| MapLibre ne comprend pas `light-dark()`                                           | Lire la couleur calculée par le navigateur (`carte.ts`)                                 |
+| Relief 3D saccadé sur Plan IGN (test du 25 décembre 2026)                         | Définition réduite et ombrage coupé en 3D ; à mesurer sur Mac                           |
+| Mémoire entre 0,6 et 2 Go sans cause connue (même test)                           | Une seule carte à la fois, cache borné, relevé toutes les 10 minutes dans `memoire.csv` |
+| 120 images par seconde demandent un réglage privé de WebKit                       | Non utilisé : l'app vise 60 images par seconde                                          |
+| Sans certificat, macOS peut redemander l'accès au trousseau après une mise à jour | À vérifier sur Mac ; un certificat local gratuit réglerait la question                  |
+| Aucun pilote de test pour WKWebView                                               | Parcours complet sous Linux, ouverture vérifiée sur Mac                                 |

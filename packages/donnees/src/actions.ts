@@ -1,0 +1,240 @@
+/** Gestes de la personne. Chacun est complet : il enregistre, applique les règles et garde la raison. */
+import {
+  type Alerte,
+  adapter,
+  ajouterJours,
+  analyser,
+  type Course,
+  type EtatDuJour,
+  etatDuJour,
+  type Jour,
+  type Mesures,
+  type NomIndicateur,
+  REGLE_ETAT,
+  type Ressenti,
+  type Seance,
+  type Sortie,
+  seanceRealisee,
+  VERSIONS,
+  verifierSeance,
+} from "@train-it/domaine";
+import { type Base, nouvelId, type Operation, type Valeur } from "./base.ts";
+import { enBase64, encoder } from "./courbes.ts";
+import * as lire from "./lectures.ts";
+
+export type SortieAImporter = Omit<Sortie, "id" | "original" | "seance_id" | "titre" | "ignoree"> & {
+  mesures: Mesures;
+};
+
+/** Enregistre une sortie avec ses mesures et ses indicateurs. Reçue deux fois, elle n'est gardée qu'une fois. */
+export async function importerSortie(
+  b: Base,
+  s: SortieAImporter,
+  original: string | null,
+): Promise<{ id: string; nouvelle: boolean }> {
+  const connue = await b.lire<{ id: string }>("SELECT id FROM sorties WHERE cle = ?", [s.cle]);
+  if (connue[0]) return { id: connue[0].id, nouvelle: false };
+  const { mesures, ...champs } = s;
+  const id = nouvelId();
+  const realisee = seanceRealisee(s, await lire.seancesEntre(b, s.jour, s.jour));
+  const ops: Operation[] = [
+    { action: "enregistrer", table: "sorties", id, champs: { ...champs, original, seance_id: realisee?.id ?? null } },
+    ...calculs(id, mesures, realisee?.type === "endurance"),
+  ];
+  if (realisee) ops.push({ action: "enregistrer", table: "seances", id: realisee.id, champs: { etat: "faite" } });
+  await b.ecrire(ops);
+  return { id, nouvelle: true };
+}
+
+function calculs(id: string, m: Mesures, facile: boolean): Operation[] {
+  const a = analyser(m, facile);
+  return [
+    { action: "courbes", sortie_id: id, base64: enBase64(encoder(m)) },
+    ...(Object.keys(VERSIONS) as NomIndicateur[]).map(
+      (nom): Operation => ({
+        action: "indicateur",
+        sortie_id: id,
+        nom,
+        version: VERSIONS[nom],
+        valeur: a[nom] as Valeur,
+      }),
+    ),
+  ];
+}
+
+/** Recalcule les sorties dont une formule a changé, ou à qui il manque un indicateur. Rend leur nombre. */
+export async function recalculerAnciennes(b: Base): Promise<number> {
+  const a_jour = Object.entries(VERSIONS)
+    .map(([nom, v]) => `(i.nom = '${nom}' AND i.version = ${v})`)
+    .join(" OR ");
+  const anciennes = await b.lire<{ id: string; type: string | null }>(
+    `SELECT s.id, p.type FROM sorties s JOIN courbes c ON c.sortie_id = s.id LEFT JOIN seances p ON p.id = s.seance_id
+     WHERE s.supprime_le IS NULL AND (SELECT count(*) FROM indicateurs i WHERE i.sortie_id = s.id AND (${a_jour})) < ?`,
+    [Object.keys(VERSIONS).length],
+  );
+  for (const s of anciennes) await b.ecrire(calculs(s.id, await lire.mesures(b, s.id), s.type === "endurance"));
+  return anciennes.length;
+}
+
+export type NouvelleSeance = Omit<Seance, "id" | "etat">;
+
+/** Garde-fous à montrer avant d'enregistrer. */
+export async function alertesSeance(b: Base, s: Seance): Promise<Alerte[]> {
+  const [autres, sorties] = await Promise.all([
+    lire.seancesEntre(b, ajouterJours(s.jour, -3), ajouterJours(s.jour, 3)),
+    lire.sorties(b),
+  ]);
+  return verifierSeance(s, autres, sorties);
+}
+
+export async function enregistrerSeance(b: Base, champs: Partial<NouvelleSeance>, id?: string): Promise<string> {
+  return (await b.ecrire([{ action: "enregistrer", table: "seances", ...(id ? { id } : {}), champs }]))[0]!;
+}
+
+export const supprimer = (b: Base, table: "seances" | "courses" | "sorties", id: string) =>
+  b.ecrire([{ action: "supprimer", table, id }]);
+export const retablir = (b: Base, table: "seances" | "courses" | "sorties", id: string) =>
+  b.ecrire([{ action: "retablir", table, id }]);
+
+/** Désigner une course principale fait de l'ancienne une course d'étape. */
+export async function enregistrerCourse(b: Base, champs: Omit<Course, "id">, id?: string): Promise<string> {
+  const ops: Operation[] = [];
+  if (champs.role === "principale") {
+    for (const c of await lire.courses(b)) {
+      if (c.role === "principale" && c.id !== id) {
+        ops.push({ action: "enregistrer", table: "courses", id: c.id, champs: { role: "etape" } });
+      }
+    }
+  }
+  ops.push({ action: "enregistrer", table: "courses", ...(id ? { id } : {}), champs });
+  return (await b.ecrire(ops)).at(-1)!;
+}
+
+type SaisieRessenti = Partial<Omit<Ressenti, "jour" | "moment" | "sortie_id">>;
+
+/** Enregistre le ressenti puis applique tout de suite les règles à la prochaine séance. */
+export async function noterRessenti(
+  b: Base,
+  aujourdhui: Jour,
+  { jour, sortie_id }: { jour: Jour; sortie_id: string | null },
+  saisie: SaisieRessenti,
+): Promise<EtatDuJour> {
+  const moment = sortie_id === null ? "matin" : "apres";
+  const [existant] = await b.lire<{ id: string }>(
+    `SELECT id FROM ressentis WHERE supprime_le IS NULL AND moment = ? AND ${sortie_id === null ? "jour" : "sortie_id"} = ?`,
+    [moment, sortie_id ?? jour],
+  );
+  await b.ecrire([
+    existant
+      ? { action: "enregistrer", table: "ressentis", id: existant.id, champs: saisie }
+      : { action: "enregistrer", table: "ressentis", champs: { ...saisie, jour, moment, sortie_id } },
+  ]);
+  // Un ressenti noté en retard compte pour la suite. Les séances passées ne changent jamais.
+  return ajuster(b, aujourdhui);
+}
+
+export async function etatActuel(b: Base, jour: Jour): Promise<EtatDuJour> {
+  const [r, s] = await Promise.all([lire.dernierRessenti(b, jour), lire.santeAvant(b, jour)]);
+  return etatDuJour(jour, r, s);
+}
+
+type EnBase = { id: string; seance_id: string; avant: string; motifs: string; decision: string };
+
+/**
+ * Adapte la prochaine séance prévue, aujourd'hui ou demain. Repart toujours de la séance d'origine :
+ * corriger un ressenti défait donc l'ajustement précédent au lieu d'en empiler un second.
+ */
+export async function ajuster(b: Base, jour: Jour): Promise<EtatDuJour> {
+  const etat = await etatActuel(b, jour);
+  const demain = ajouterJours(jour, 1);
+  const precedents = await b.lire<EnBase>(
+    `SELECT a.id, a.seance_id, a.avant, a.donnees ->> 'motifs' AS motifs, a.decision FROM ajustements a
+     JOIN seances s ON s.id = a.seance_id
+     WHERE s.supprime_le IS NULL AND s.jour BETWEEN ? AND ? AND a.donnees ->> 'jour' = ? AND a.decision IN ('appliquee', 'refusee')
+     ORDER BY a.cree_le`,
+    [jour, demain, jour],
+  );
+  const ops: Operation[] = [];
+  const origine = new Map<string, Partial<Seance>>();
+  for (const a of precedents.filter((p) => p.decision === "appliquee")) {
+    const avant = JSON.parse(a.avant) as Partial<Seance>;
+    origine.set(a.seance_id, avant);
+    ops.push(
+      { action: "enregistrer", table: "seances", id: a.seance_id, champs: avant as Record<string, Valeur> },
+      { action: "enregistrer", table: "ajustements", id: a.id, champs: { decision: "defaite" } },
+    );
+  }
+  const seances = (await lire.seancesEntre(b, jour, demain)).map((s) => ({ ...s, ...origine.get(s.id) }));
+  const prochaine = seances.find((s) => s.etat === "prevue");
+  const changement = prochaine ? adapter(prochaine, etat) : null;
+  const motifs = JSON.stringify(etat.motifs);
+  // La personne a déjà refusé cet allègement pour les mêmes raisons : on ne l'impose pas une seconde fois.
+  const refuse = precedents.some(
+    (p) => p.decision === "refusee" && p.seance_id === prochaine?.id && p.motifs === motifs,
+  );
+  const inchange = precedents.some(
+    (p) => p.decision === "appliquee" && p.seance_id === prochaine?.id && p.motifs === motifs,
+  );
+  if (inchange) return etat;
+  if (prochaine && changement && !refuse) {
+    const avant = Object.fromEntries(Object.keys(changement).map((c) => [c, prochaine[c as keyof Seance]]));
+    ops.push(
+      { action: "enregistrer", table: "seances", id: prochaine.id, champs: changement },
+      {
+        action: "enregistrer",
+        table: "ajustements",
+        champs: {
+          seance_id: prochaine.id,
+          regle: REGLE_ETAT.nom,
+          regle_version: REGLE_ETAT.version,
+          raison: etat.motifs.join(","),
+          donnees: { jour, motifs: etat.motifs, couleur: etat.couleur, absentes: etat.absentes },
+          avant,
+          apres: changement,
+          decision: "appliquee",
+        },
+      },
+    );
+  }
+  if (ops.length > 0) await b.ecrire(ops);
+  return etat;
+}
+
+export type Ajustement = {
+  id: string;
+  seance_id: string;
+  raison: string;
+  avant: Partial<Seance>;
+  apres: Partial<Seance>;
+};
+
+export async function ajustementEnCours(b: Base, seance: string): Promise<Ajustement | null> {
+  const [a] = await b.lire<Omit<Ajustement, "avant" | "apres"> & { avant: string; apres: string }>(
+    `SELECT id, seance_id, raison, avant, apres FROM ajustements
+     WHERE seance_id = ? AND decision = 'appliquee' ORDER BY cree_le DESC LIMIT 1`,
+    [seance],
+  );
+  return a ? { ...a, avant: JSON.parse(a.avant), apres: JSON.parse(a.apres) } : null;
+}
+
+/** Retour en arrière : la séance d'origine revient, et la même raison ne la changera plus aujourd'hui. */
+export const defaireAjustement = (b: Base, a: Ajustement) =>
+  b.ecrire([
+    { action: "enregistrer", table: "seances", id: a.seance_id, champs: a.avant as Record<string, Valeur> },
+    { action: "enregistrer", table: "ajustements", id: a.id, champs: { decision: "refusee" } },
+  ]);
+
+export async function regler(b: Base, cle: string, valeur: Valeur): Promise<void> {
+  const [r] = await b.lire<{ id: string }>("SELECT id FROM reglages WHERE supprime_le IS NULL AND cle = ?", [cle]);
+  await b.ecrire([
+    r
+      ? { action: "enregistrer", table: "reglages", id: r.id, champs: { valeur: JSON.stringify(valeur) } }
+      : { action: "enregistrer", table: "reglages", champs: { cle, valeur: JSON.stringify(valeur) } },
+  ]);
+}
+
+export const enregistrerSortie = (
+  b: Base,
+  id: string,
+  champs: Partial<Pick<Sortie, "ignoree" | "titre" | "seance_id">>,
+) => b.ecrire([{ action: "enregistrer", table: "sorties", id, champs }]);

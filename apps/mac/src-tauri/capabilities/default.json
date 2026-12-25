@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "principale",
+  "description": "La fenêtre appelle seulement les commandes de Train-it et écoute ses événements.",
+  "windows": ["principale"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

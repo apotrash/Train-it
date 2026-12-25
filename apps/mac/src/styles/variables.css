@@ -1,0 +1,33 @@
+/*
+ * Toutes les valeurs visuelles de l'app sont ici, et nulle part ailleurs.
+ * Habillage provisoire et neutre : ce fichier sera remplacé par le design system de Train-it.
+ */
+:root {
+  color-scheme: light dark;
+
+  --fond: light-dark(#ffffff, #1c1c1e);
+  --fond-discret: light-dark(#f4f4f5, #2a2a2d);
+  --bord: light-dark(#c9c9ce, #4a4a4f);
+  --texte: light-dark(#1b1b1f, #f2f2f4);
+  --texte-discret: light-dark(#55555c, #b4b4bb);
+  --action: light-dark(#2f4a6d, #a9c4ea);
+  --sur-action: light-dark(#ffffff, #15202e);
+  --alerte: light-dark(#8a2c1c, #f2a796);
+  --trace: light-dark(#a8341b, #ff9d85);
+  --trace-bord: light-dark(#ffffff, #1c1c1e);
+
+  --police: system-ui, sans-serif;
+  --taille-petite: 0.8125rem;
+  --taille: 0.9375rem;
+  --taille-titre: 1.375rem;
+
+  --e1: 4px;
+  --e2: 8px;
+  --e3: 16px;
+  --e4: 24px;
+  --arrondi: 6px;
+  --hauteur-bouton: 36px;
+  --menu: 200px;
+  --page: 960px;
+  --hauteur-carte: 420px;
+}

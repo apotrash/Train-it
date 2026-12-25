@@ -1,0 +1,130 @@
+import { jourLocal } from "@train-it/domaine";
+import { recalculerAnciennes } from "@train-it/donnees";
+import { useEffect, useState } from "react";
+import { Aujourdhui } from "./ecrans/Aujourdhui.tsx";
+import { Courses } from "./ecrans/Courses.tsx";
+import { Moi } from "./ecrans/Moi.tsx";
+import { Planning } from "./ecrans/Planning.tsx";
+import { Secours } from "./ecrans/Restauration.tsx";
+import { Sorties } from "./ecrans/Sorties.tsx";
+import { Garde } from "./systeme/Garde.tsx";
+import { importerFichiers, type Resultat } from "./systeme/importer.ts";
+import { base, codeErreur, systeme } from "./systeme/pont.ts";
+import { useRequete } from "./systeme/requetes.ts";
+import { Message } from "./ui/index.tsx";
+
+const RUBRIQUES = ["Aujourd'hui", "Planning", "Sorties", "Courses", "Moi"] as const;
+type Rubrique = (typeof RUBRIQUES)[number];
+
+const jourActuel = () => jourLocal(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+/** L'app reste ouverte des semaines : le jour change sans la relancer. */
+function useJour() {
+  const [jour, setJour] = useState(jourActuel);
+  useEffect(() => {
+    const verifier = () => setJour(jourActuel());
+    const minuterie = setInterval(verifier, 60_000);
+    window.addEventListener("focus", verifier);
+    return () => {
+      clearInterval(minuterie);
+      window.removeEventListener("focus", verifier);
+    };
+  }, []);
+  return jour;
+}
+
+export function App() {
+  const jour = useJour();
+  const [rubrique, setRubrique] = useState<Rubrique>("Aujourd'hui");
+  const [sortie, setSortie] = useState<string | null>(null);
+  const [resultats, setResultats] = useState<Resultat[]>([]);
+  const [survol, setSurvol] = useState(false);
+  const acces = useRequete("acces", () => base.lire("SELECT 1"));
+  const secours =
+    acces.etat === "erreur" && ["base_indisponible", "base_plus_recente"].includes(codeErreur(acces.erreur));
+
+  const aller = (r: Rubrique) => {
+    setRubrique(r);
+    setSortie(null);
+    setResultats([]);
+  };
+  const ouvrirSortie = (id: string) => {
+    setRubrique("Sorties");
+    setSortie(id);
+  };
+
+  useEffect(() => {
+    if (secours) void systeme.pret();
+    else void recalculerAnciennes(base).catch(console.error);
+  }, [secours]);
+
+  useEffect(() => {
+    const clavier = (e: KeyboardEvent) => {
+      const r = RUBRIQUES[Number(e.key) - 1];
+      if (!e.metaKey || !r) return;
+      e.preventDefault();
+      setRubrique(r);
+      setSortie(null);
+    };
+    window.addEventListener("keydown", clavier);
+    return () => window.removeEventListener("keydown", clavier);
+  }, []);
+
+  useEffect(() => {
+    const survoler = (e: DragEvent) => {
+      e.preventDefault();
+      setSurvol(true);
+    };
+    const quitter = (e: DragEvent) => {
+      if (e.relatedTarget === null) setSurvol(false);
+    };
+    const deposer = async (e: DragEvent) => {
+      e.preventDefault();
+      setSurvol(false);
+      const fichiers = [...(e.dataTransfer?.files ?? [])];
+      if (fichiers.length === 0) return;
+      setRubrique("Sorties");
+      setSortie(null);
+      setResultats(await importerFichiers(fichiers));
+    };
+    window.addEventListener("dragover", survoler);
+    window.addEventListener("dragleave", quitter);
+    window.addEventListener("drop", deposer);
+    return () => {
+      window.removeEventListener("dragover", survoler);
+      window.removeEventListener("dragleave", quitter);
+      window.removeEventListener("drop", deposer);
+    };
+  }, []);
+
+  if (secours) {
+    return (
+      <main className="page">
+        <Secours />
+      </main>
+    );
+  }
+  return (
+    <div className="app">
+      <nav className="menu">
+        {RUBRIQUES.map((r) => (
+          <button type="button" key={r} aria-current={r === rubrique ? "page" : undefined} onClick={() => aller(r)}>
+            {r}
+          </button>
+        ))}
+      </nav>
+      <main className="page">
+        <Garde key={rubrique} secours={<Message>Cette page ne peut pas s'afficher.</Message>}>
+          {rubrique === "Aujourd'hui" && <Aujourdhui jour={jour} ouvrirSortie={ouvrirSortie} />}
+          {rubrique === "Planning" && <Planning jour={jour} />}
+          {rubrique === "Sorties" && (
+            <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
+          )}
+          {rubrique === "Courses" && <Courses jour={jour} />}
+          {rubrique === "Moi" && <Moi />}
+        </Garde>
+      </main>
+      {survol && <div className="depot">Dépose tes fichiers FIT</div>}
+    </div>
+  );
+}

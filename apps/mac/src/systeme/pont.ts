@@ -1,0 +1,60 @@
+/** Seul fichier qui parle à Rust. L'app iPhone aura le sien, avec les mêmes fonctions. */
+import { invoke } from "@tauri-apps/api/core";
+import { listen } from "@tauri-apps/api/event";
+import type { Base } from "@train-it/donnees";
+
+export const base: Base = {
+  lire: (sql, parametres = []) => invoke("base_lire", { sql, parametres }),
+  ecrire: (operations) => invoke("base_ecrire", { operations }),
+  courbes: (sortie) => invoke("courbes_lire", { sortie }),
+  rangerOriginal: (nom, octets) => invoke("original_ranger", octets, { headers: { nom: encodeURIComponent(nom) } }),
+  lireOriginal: (empreinte) => invoke("original_lire", { empreinte }),
+};
+
+export type EtatSauvegarde = {
+  active: boolean;
+  dossier: string | null;
+  dossier_present: boolean;
+  derniere: string | null;
+  dernier_essai: string | null;
+};
+export type Copie = { fichier: string; jour: string; octets: number };
+
+export const sauvegarde = {
+  etat: () => invoke<EtatSauvegarde>("sauvegarde_etat"),
+  phrase: () => invoke<string>("sauvegarde_phrase"),
+  activer: (phrase: string) => invoke<void>("sauvegarde_activer", { phrase }),
+  choisirDossier: (chemin: string) => invoke<void>("sauvegarde_dossier", { chemin }),
+  maintenant: () => invoke<void>("sauvegarde_maintenant"),
+  essayer: () => invoke<void>("sauvegarde_essayer"),
+  copies: (dossier: string | null) => invoke<Copie[]>("sauvegarde_copies", { dossier }),
+  restaurer: (fichier: string, phrase: string) => invoke<void>("sauvegarde_restaurer", { fichier, phrase }),
+};
+
+export type Connexion = {
+  service: string;
+  etat: "absente" | "active" | "autorisation_expiree" | "en_erreur";
+  derniere_reussite: string | null;
+  message: string | null;
+};
+
+export const systeme = {
+  connexions: () => invoke<Connexion[]>("connexions"),
+  synchroniser: () => invoke<void>("synchroniser"),
+  etat: () =>
+    invoke<{ version: string; disque_chiffre: boolean | null; dossier: string; memoire_mo: number | null }>(
+      "systeme_etat",
+    ),
+  demarrageAuto: () => invoke<boolean>("demarrage_auto"),
+  reglerDemarrageAuto: (actif: boolean) => invoke<void>("regler_demarrage_auto", { actif }),
+  /** Montre la fenêtre et rend le temps d'ouverture en millisecondes. */
+  pret: () => invoke<number>("pret"),
+  resumeDuJour: (texte: string) => invoke<void>("resume_du_jour", { texte }),
+};
+
+export const surModification = (f: () => void) => listen("donnees-modifiees", f);
+
+/** Code stable de l'erreur, donné par Rust. */
+export function codeErreur(e: unknown): string {
+  return typeof e === "object" && e !== null && "code" in e ? String(e.code) : "inattendue";
+}

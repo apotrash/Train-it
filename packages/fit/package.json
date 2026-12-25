@@ -1,0 +1,11 @@
+{
+  "name": "@train-it/fit",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": "./src/index.ts",
+  "dependencies": {
+    "@garmin/fitsdk": "^21.223.0",
+    "@train-it/domaine": "workspace:*"
+  }
+}
