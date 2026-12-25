@@ -1,27 +1,23 @@
 /** Mots et formats affichés. Un terme change ici, pas dans les écrans. */
-import type {
-  Alerte,
-  AlerteCourse,
-  ChampCourse,
-  EtatDuJour,
-  Motif,
-  NatureRappel,
-  NomPhase,
-  Passage,
-  Sport,
-  TypeSeance,
-  ValeurCourse,
+import {
+  type Alerte,
+  type AlerteCourse,
+  type AutreCreneau,
+  type Bloc,
+  type ChampCourse,
+  type EtatDuJour,
+  type Explication,
+  type Motif,
+  type NatureRappel,
+  NOMS_SEANCE,
+  type NomPhase,
+  type Passage,
+  type Proposition,
+  type Sport,
+  type ValeurCourse,
 } from "@train-it/domaine";
 
-export const TYPES_SEANCE: Record<TypeSeance, string> = {
-  endurance: "Endurance facile",
-  longue: "Sortie longue",
-  cotes: "Côtes",
-  seuil: "Seuil",
-  marche: "Marche rapide en montée",
-  descente: "Descente technique",
-  renforcement: "Renforcement",
-};
+export const TYPES_SEANCE = NOMS_SEANCE;
 export const SPORTS: Record<Sport, string> = {
   course: "Course à pied",
   trail: "Trail",
@@ -74,6 +70,7 @@ export const MOTIFS: Record<Motif, string> = {
   nuit_courte: "nuit courte",
 };
 const ERREURS: Record<string, string> = {
+  heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
   phrase_invalide: "Cette phrase ne correspond pas. Vérifie les douze mots et leur ordre.",
   dossier_absent: "Le dossier de sauvegarde est introuvable.",
   sauvegarde_illisible: "Cette sauvegarde est abîmée. Essaie une date plus ancienne.",
@@ -90,8 +87,14 @@ const ERREURS: Record<string, string> = {
   rien_a_lire: "Donne un lien, un PDF ou un texte.",
   gpx_illisible: "Ce fichier ne contient pas de trace GPX.",
   adresse_invalide: "L'adresse doit commencer par https:// ou http://.",
+  identifiants_refuses: "Google ne reconnaît pas ces identifiants. Recopie-les depuis ton projet Google.",
+  autorisation_refusee: "L'accès n'a pas été donné. Rien n'est connecté.",
+  connexion_abandonnee: "Connexion abandonnée.",
+  connexion_expiree: "Pas de réponse dans le navigateur depuis cinq minutes. Recommence quand tu veux.",
+  service_injoignable: "Le service ne répond pas. Vérifie ta connexion Internet.",
   trousseau: "Le trousseau du Mac a refusé l'accès.",
 };
+export const SERVICES: Record<string, string> = { google_agenda: "Google Agenda" };
 export const texteErreur = (code: string) => ERREURS[code] ?? "Une erreur est survenue. Rien n'a été perdu.";
 
 export function texteAlerte(a: Alerte): string {
@@ -155,3 +158,56 @@ export function valeurCourse(champ: ChampCourse, v: ValeurCourse | undefined): s
   }
   return v.map((e) => (typeof e === "string" ? e : passage(e))).join(" ; ");
 }
+
+export const heure = (iso: string) =>
+  new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
+export const JOURS = ["Lundi", "Mardi", "Mercredi", "Jeudi", "Vendredi", "Samedi", "Dimanche"] as const;
+export const MOMENTS = { matin: "Le matin", midi: "Le midi", soir: "Le soir" };
+
+const BLOCS: Record<Bloc["nom"], string> = {
+  echauffement: "Échauffement facile",
+  effort: "Effort",
+  facile: "À allure régulière",
+  retour: "Retour au calme, facile",
+  renforcement: "Squat, fentes, mollets et gainage, avec des charges légères",
+};
+export function texteBloc(b: Bloc): string {
+  const effort = `effort ${b.effort[0]} à ${b.effort[1]} sur 10`;
+  if (!b.fois) return `${BLOCS[b.nom]} : ${duree(b.duree_s)}, ${effort}`;
+  const recup = b.recup_s ? `, puis ${Math.round(b.recup_s)} s de récupération` : "";
+  return `${b.fois} fois ${duree(b.duree_s)}, ${effort}${recup}`;
+}
+
+export function texteExplication(e: Explication): string {
+  switch (e.sujet) {
+    case "phase":
+      return `Phase : ${PHASES[e.phase].toLowerCase()}.`;
+    case "longue":
+      return `Sortie longue de ${km(e.distance_m)}. Ta plus longue des 30 derniers jours fait ${km(e.plus_longue_m)}.`;
+    case "allegee":
+      return "Semaine allégée, comme une semaine sur quatre. C'est un choix de prudence.";
+    case "affutage":
+      return "Affûtage : moitié moins de volume, sans supprimer l'intensité.";
+    case "semaine_de_course":
+      return "Semaine de course : deux sorties courtes et faciles, rien la veille.";
+    case "apres_course":
+      return "Après ta course : deux jours sans courir, puis deux sorties faciles.";
+    case "etat_orange":
+      return "Ton état du jour est orange : pas de séance dure cette semaine.";
+    case "deja_commencee":
+      return "La semaine est entamée : les séances passées ne sont pas rattrapées.";
+    case "raccourcies":
+      return "Le temps libre est court : les séances sont raccourcies.";
+    case "retirees":
+      return `Faute de place, retiré cette semaine : ${e.types.map((t) => NOMS_SEANCE[t].toLowerCase()).join(", ")}.`;
+  }
+}
+export const REFUS: Record<Extract<Proposition, { possible: false }>["raison"], string> = {
+  passee: "Cette semaine est passée.",
+  niveau: "Train-it ne connaît pas ton niveau des 30 derniers jours. Indique-le dans tes disponibilités.",
+  repos: "Ton état du jour est rouge : repos. La semaine se proposera quand ton ressenti ira mieux.",
+  complete: "Cette semaine est déjà complète.",
+  aucun_creneau: "Aucun créneau libre cette semaine avec tes disponibilités.",
+};
+export const texteCreneau = (c: AutreCreneau, duree_courte: string) =>
+  `${dateLongue(c.jour)} à ${heure(c.debut_utc)}${c.courte ? `, version courte de ${duree_courte}` : ""}`;

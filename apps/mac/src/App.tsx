@@ -1,5 +1,4 @@
-import { jourLocal } from "@train-it/domaine";
-import { lire, recalculerAnciennes } from "@train-it/donnees";
+import { lire, marquerManquees, recalculerAnciennes } from "@train-it/donnees";
 import { useEffect, useState } from "react";
 import { Aujourdhui } from "./ecrans/Aujourdhui.tsx";
 import { Courses } from "./ecrans/Courses.tsx";
@@ -10,14 +9,13 @@ import { Sorties } from "./ecrans/Sorties.tsx";
 import { relireLesSites } from "./systeme/courses.ts";
 import { Garde } from "./systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "./systeme/importer.ts";
+import { jourActuel } from "./systeme/moment.ts";
 import { base, codeErreur, systeme } from "./systeme/pont.ts";
 import { useRequete } from "./systeme/requetes.ts";
 import { Message } from "./ui/index.tsx";
 
 const RUBRIQUES = ["Aujourd'hui", "Planning", "Sorties", "Courses", "Moi"] as const;
 type Rubrique = (typeof RUBRIQUES)[number];
-
-const jourActuel = () => jourLocal(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
 
 /** L'app reste ouverte des semaines : le jour change sans la relancer. */
 function useJour() {
@@ -60,6 +58,10 @@ export function App() {
     if (secours) void systeme.pret();
     else void recalculerAnciennes(base).catch(console.error);
   }, [secours]);
+
+  useEffect(() => {
+    if (!secours) void marquerManquees(base, jour).catch(console.error);
+  }, [secours, jour]);
 
   useEffect(() => {
     // Attend que la séance du jour soit affichée : la relecture ne doit pas ralentir l'ouverture.

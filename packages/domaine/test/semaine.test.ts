@@ -1,0 +1,242 @@
+import { describe, expect, it } from "vitest";
+import {
+  ajouterJours,
+  autresCreneaux,
+  type Cadre,
+  type Contexte,
+  composer,
+  estDure,
+  fenetresLibres,
+  instantLocal,
+  joursEntre,
+  type Proposition,
+  proposerSemaine,
+  raccourcir,
+  type Seance,
+  type SortiePassee,
+} from "../src/index.ts";
+
+const FUSEAU = "Europe/Paris";
+const LUNDI = "2030-01-07";
+const cadre: Cadre = {
+  jours: [true, true, true, true, true, true, true],
+  debut_min: 420,
+  fin_min: 1260,
+  avant_min: 10,
+  apres_min: 20,
+  duree_max_semaine_min: 120,
+  moment: "soir",
+  sorties: 3,
+};
+const contexte = (o: Partial<Contexte> = {}): Contexte => ({
+  semaine: LUNDI,
+  aujourdhui: LUNDI,
+  maintenant: instantLocal(LUNDI, 0, FUSEAU),
+  fuseau: FUSEAU,
+  cadre,
+  niveau: { jour: "2030-01-05", plus_longue_m: 15_000, habituelle_m: 10_000, habituelle_s: 3900 },
+  etat: "vert",
+  depart: LUNDI,
+  courses: [],
+  sorties: [],
+  gardees: [],
+  remplacees: [],
+  occupes: [],
+  ...o,
+});
+function semaine(o: Partial<Contexte> = {}): Extract<Proposition, { possible: true }> {
+  const p = proposerSemaine(contexte(o));
+  if (!p.possible) throw new Error(p.raison);
+  return p;
+}
+const occupe = (jour: string, de: number, a: number) => ({
+  debut_utc: new Date(instantLocal(jour, de, FUSEAU)).toISOString(),
+  fin_utc: new Date(instantLocal(jour, a, FUSEAU)).toISOString(),
+});
+const course = (jour: string, km: number): SortiePassee => ({
+  jour,
+  sport: "trail",
+  distance_m: km * 1000,
+  duree_s: km * 390,
+  ignoree: false,
+  seance_id: "x",
+});
+const seance = (o: Partial<Seance>): Seance & { type_prevu: Seance["type"] } => ({
+  id: "s",
+  jour: LUNDI,
+  debut_utc: null,
+  type: "endurance",
+  titre: "",
+  duree_s: 3600,
+  distance_m: null,
+  denivele_m: null,
+  blocs: [],
+  etat: "prevue",
+  origine: "calcul",
+  type_prevu: o.type ?? "endurance",
+  ...o,
+});
+const resume = (p: { seances: { type: string; jour: string }[] }) =>
+  p.seances.map((s) => `${joursEntre(LUNDI, s.jour)} ${s.type}`);
+
+describe("heures libres", () => {
+  it("suit l'heure locale au changement d'heure", () => {
+    expect(new Date(instantLocal("2030-03-30", 480, FUSEAU)).toISOString()).toBe("2030-03-30T07:00:00.000Z");
+    expect(new Date(instantLocal("2030-03-31", 480, FUSEAU)).toISOString()).toBe("2030-03-31T06:00:00.000Z");
+  });
+  it("retire les rendez-vous, même imbriqués ou à cheval", () => {
+    const pris = [occupe(LUNDI, 300, 540), occupe(LUNDI, 600, 720), occupe(LUNDI, 630, 660)];
+    const min = (ms: number) => (ms - instantLocal(LUNDI, 0, FUSEAU)) / 60_000;
+    expect(fenetresLibres(LUNDI, cadre, pris, FUSEAU, 0).map((f) => [min(f.debut), min(f.fin)])).toEqual([
+      [540, 600],
+      [720, 1260],
+    ]);
+  });
+});
+
+describe("semaine proposée", () => {
+  it("part du niveau déclaré : côtes mardi, facile jeudi, longue dimanche, renforcement après la course", () => {
+    const p = semaine();
+    expect(resume(p)).toEqual(["1 cotes", "1 renforcement", "3 endurance", "3 renforcement", "6 longue"]);
+    expect(p.seances.at(-1)!.distance_m).toBe(16_000);
+    for (const s of p.seances) expect(s.blocs.length).toBeGreaterThan(0);
+  });
+  it("allonge la sortie longue par paliers sous 10 %, puis allège la quatrième semaine", () => {
+    const sorties = [course("2030-01-05", 15)];
+    const longues = [0, 1, 2, 3].map((k) => {
+      const debut = ajouterJours(LUNDI, 7 * k);
+      const p = semaine({ semaine: debut, aujourdhui: debut, maintenant: instantLocal(debut, 0, FUSEAU), sorties });
+      const longue = p.seances.find((s) => s.type === "longue")!;
+      sorties.push(course(longue.jour, longue.distance_m! / 1000));
+      return longue.distance_m! / 1000;
+    });
+    expect(longues).toEqual([16, 17.5, 19, 14.5]);
+  });
+  it("ne chevauche jamais un créneau occupé et respecte la durée en semaine", () => {
+    const occupes = [0, 1, 2, 3, 4].map((i) => occupe(ajouterJours(LUNDI, i), 540, 1110));
+    occupes.push(occupe(ajouterJours(LUNDI, 6), 420, 1260));
+    const p = semaine({ occupes });
+    expect(p.seances.find((s) => s.type === "longue")!.jour).toBe(ajouterJours(LUNDI, 5));
+    for (const s of p.seances) {
+      const debut = Date.parse(s.debut_utc!);
+      for (const o of occupes) {
+        expect(Date.parse(o.fin_utc) + 600_000 <= debut || Date.parse(o.debut_utc) >= debut + s.duree_s * 1000).toBe(
+          true,
+        );
+      }
+    }
+  });
+  it("garde 48 heures entre deux séances dures, et rien de musculaire la veille", () => {
+    for (let masque = 7; masque < 128; masque++) {
+      const p = proposerSemaine(
+        contexte({ cadre: { ...cadre, sorties: 4, jours: cadre.jours.map((_, i) => (masque & (1 << i)) !== 0) } }),
+      );
+      if (!p.possible) continue;
+      const dures = p.seances.filter((s) => estDure(s.type));
+      for (const a of dures) {
+        for (const x of dures) {
+          if (a !== x) {
+            expect(Math.abs(Date.parse(a.debut_utc!) - Date.parse(x.debut_utc!))).toBeGreaterThanOrEqual(48 * 3.6e6);
+          }
+        }
+        expect(p.seances.some((s) => s.type === "renforcement" && s.jour === ajouterJours(a.jour, -1))).toBe(false);
+      }
+    }
+  });
+  it("quand le temps manque, garde la longue puis une facile, et dit ce qui est retiré", () => {
+    const jours = [false, false, true, false, false, false, true];
+    const p = semaine({ cadre: { ...cadre, jours } });
+    expect(p.seances.map((s) => s.type)).toContain("longue");
+    expect(p.seances.map((s) => s.type)).not.toContain("cotes");
+    expect(p.explications).toContainEqual({ sujet: "retirees", types: expect.arrayContaining(["cotes"]) });
+  });
+  it("ne rattrape pas une séance manquée et ne tasse pas une semaine entamée", () => {
+    const vendredi = ajouterJours(LUNDI, 4);
+    const p = semaine({
+      aujourdhui: vendredi,
+      maintenant: instantLocal(vendredi, 0, FUSEAU),
+      gardees: [seance({ id: "c", type: "cotes", jour: ajouterJours(LUNDI, 1), etat: "manquee" })],
+    });
+    expect(p.seances.filter((s) => s.type !== "renforcement").map((s) => s.type)).toEqual(["endurance", "longue"]);
+  });
+  it("compte une séance dure allégée comme déjà utilisée", () => {
+    const allegee = { ...seance({ jour: ajouterJours(LUNDI, 1) }), type_prevu: "cotes" as const };
+    expect(semaine({ gardees: [allegee] }).seances.some((s) => s.type === "cotes")).toBe(false);
+  });
+  it("écoute l'état du jour", () => {
+    expect(proposerSemaine(contexte({ etat: "rouge" }))).toEqual({ possible: false, raison: "repos" });
+    const p = semaine({ etat: "orange" });
+    expect(p.seances.some((s) => s.type === "cotes")).toBe(false);
+    expect(p.seances.find((s) => s.type === "longue")!.distance_m).toBe(10_000);
+  });
+  it("ne propose rien autour d'une course", () => {
+    const p = semaine({ courses: [{ jour: ajouterJours(LUNDI, 5), role: "etape" }] });
+    expect(p.seances.every((s) => s.type === "endurance" && s.jour < ajouterJours(LUNDI, 4))).toBe(true);
+    const apres = semaine({ courses: [{ jour: ajouterJours(LUNDI, -1), role: "etape" }] });
+    expect(apres.seances.every((s) => s.type === "endurance" && s.jour > ajouterJours(LUNDI, 1))).toBe(true);
+  });
+  it("réduit le volume de moitié à l'affûtage, en gardant des côtes", () => {
+    const p = semaine({
+      depart: "2029-06-04",
+      sorties: [course("2029-12-20", 30)],
+      courses: [{ jour: "2030-01-19", role: "principale" }],
+    });
+    expect(p.explications).toContainEqual({ sujet: "affutage" });
+    expect(p.seances.find((s) => s.type === "longue")!.distance_m).toBe(15_000);
+    expect(p.seances.some((s) => s.type === "cotes")).toBe(true);
+  });
+  it("demande le niveau au lieu de l'inventer", () => {
+    expect(proposerSemaine(contexte({ niveau: null }))).toEqual({ possible: false, raison: "niveau" });
+    const vieux = { jour: "2029-10-01", plus_longue_m: 15_000, habituelle_m: 10_000, habituelle_s: 3900 };
+    expect(proposerSemaine(contexte({ niveau: vieux }))).toEqual({ possible: false, raison: "niveau" });
+  });
+  it("reste rapide avec cinq sorties et un agenda chargé", () => {
+    const occupes = Array.from({ length: 70 }, (_, i) =>
+      occupe(ajouterJours(LUNDI, i % 7), 420 + 60 * (i % 10), 450 + 60 * (i % 10)),
+    );
+    const t = performance.now();
+    proposerSemaine(contexte({ cadre: { ...cadre, sorties: 5 }, occupes }));
+    expect(performance.now() - t).toBeLessThan(500);
+  });
+});
+
+describe("version courte et autres créneaux", () => {
+  const mardi = ajouterJours(LUNDI, 1);
+  const cotes = seance({
+    id: "c",
+    type: "cotes",
+    jour: mardi,
+    debut_utc: new Date(instantLocal(mardi, 1110, FUSEAU)).toISOString(),
+  });
+  const c = {
+    aujourdhui: LUNDI,
+    maintenant: instantLocal(LUNDI, 0, FUSEAU),
+    fuseau: FUSEAU,
+    cadre,
+    courses: [],
+    autres: [cotes, seance({ id: "l", type: "longue", jour: ajouterJours(LUNDI, 6) })],
+    sorties: [],
+  };
+  it("propose le même jour, puis un autre", () => {
+    const l = autresCreneaux(cotes, { ...c, occupes: [occupe(mardi, 1080, 1200)] });
+    expect(l.map((x) => [x.jour, x.courte])).toEqual([
+      [mardi, false],
+      [LUNDI, false],
+    ]);
+  });
+  it("propose une version courte quand la journée déborde", () => {
+    const l = autresCreneaux(cotes, { ...c, occupes: [occupe(mardi, 420, 1190)] });
+    expect(l.at(-1)).toMatchObject({ jour: mardi, courte: true });
+  });
+  it("réduit les répétitions, pas l'échauffement", () => {
+    expect(composer("cotes", 3900).find((x) => x.nom === "effort")!.fois).toBe(6);
+    const court = raccourcir({ type: "cotes", duree_s: 3900, distance_m: 10_000, denivele_m: null }, 0.5);
+    expect(court.blocs.map((x) => [x.nom, x.fois])).toEqual([
+      ["echauffement", undefined],
+      ["effort", 3],
+      ["retour", undefined],
+    ]);
+    const total = court.blocs.reduce((t, x) => t + (x.fois ?? 1) * (x.duree_s + (x.recup_s ?? 0)), 0);
+    expect(total).toBe(court.duree_s);
+  });
+});

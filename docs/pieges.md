@@ -16,3 +16,5 @@
 | Une commande Rust qui attend le réseau avec `block_on` arrête l'app                   | Écrire une commande `async`, comme `course_lire`                                        |
 | L'API ne lit pas les pages affichées par JavaScript ni celles que `robots.txt` refuse | Erreur `site_illisible` : proposer le PDF ou le texte collé                             |
 | Avec les outils web récents, l'IA filtre les pages avant de les rendre                | `allowed_callers: direct`, sinon les extraits ne peuvent plus être contrôlés            |
+| Un client `reqwest` bloquant s'arrête s'il est créé dans une commande `async`         | Passer par `en_fond` (`commandes.rs`)                                                   |
+| Google supprime un client inutilisé pendant six mois                                  | Une lecture par heure suffit ; sinon en créer un nouveau                                |

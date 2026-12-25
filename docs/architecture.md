@@ -17,7 +17,12 @@
 - **Les règles décident.** `etat.ts` et `plan.ts` allègent ; rien n'augmente la charge sans accord. Les seuils sont dans `reperes.json`, avec source, date et solidité.
 - **Un ressenti fort suffit seul.** Une fatigue de 7 sur 10 ou plus, ou une douleur légère, allège la séance même si la montre est rassurante.
 - **Corriger un ressenti repart de la séance d'origine.** Un allègement que la personne a annulé n'est pas réimposé le même jour pour la même raison.
+- **La semaine se propose, la personne garde.** `semaine.ts` choisit les séances, puis essaie toutes les dispositions possibles. Rien n'est enregistré avant l'accord. Une séance `saisie` ou déplacée n'est plus jamais remplacée ; seule une séance `calcul` l'est.
+- **Priorité quand le temps manque** : la longue, une facile, la dure, puis le reste. Le renforcement part en premier. Une séance manquée n'est jamais rattrapée.
+- **Le niveau se déclare une fois**, puis les sorties réelles le remplacent. Sans sortie ni déclaration de moins de 30 jours, l'app demande au lieu de supposer.
 - **Profil, montre et course sont des données**, pas du code.
+
+- **L'agenda ne dit que « occupé ».** L'autorisation demandée à Google ne permet pas de lire un titre, un lieu ou un participant. Un agenda illisible arrête la lecture : le croire vide libérerait des heures de travail. Se déconnecter efface les clés et les heures.
 
 ## Courses et IA
 

@@ -1,22 +1,29 @@
-import { mesuresVides, VERSIONS } from "@train-it/domaine";
+import { ajouterJours, instantLocal, mesuresVides, type Seance, VERSIONS } from "@train-it/domaine";
 import { beforeEach, describe, expect, it } from "vitest";
 import {
   ajustementEnCours,
   ajuster,
   alertesSeance,
+  CADRE_NEUTRE,
+  choisirCreneau,
   decoder,
   defaireAjustement,
+  deplacer,
   encoder,
   enregistrerCourse,
   enregistrerSeance,
+  garderSemaine,
   importerSortie,
   lire,
+  marquerManquees,
   noterRessenti,
   nouvelId,
+  preparerSemaine,
   recalculerAnciennes,
   regler,
   retablir,
   type SortieAImporter,
+  seancesBloquees,
   supprimer,
 } from "../src/index.ts";
 import { baseMemoire } from "./base-memoire.ts";
@@ -36,6 +43,7 @@ const seance = (o = {}) =>
     duree_s: 3600,
     distance_m: 9000,
     denivele_m: null,
+    blocs: [],
     ...o,
   });
 function sortie(o: Partial<SortieAImporter> = {}): SortieAImporter {
@@ -182,8 +190,10 @@ it("prévient avant deux séances dures trop proches", async () => {
     duree_s: 60,
     distance_m: null,
     denivele_m: null,
+    blocs: [],
     etat: "prevue",
-  } as const;
+    origine: "saisie",
+  } satisfies Seance;
   expect(await alertesSeance(b, autre)).toMatchObject([{ regle: "dures_trop_proches" }]);
 });
 
@@ -192,4 +202,98 @@ it("retient un réglage", async () => {
   await regler(b, "zones", [2, 3]);
   await regler(b, "zones", [4]);
   expect(await lire.reglage(b, "zones", [1])).toEqual([4]);
+});
+
+describe("semaine", () => {
+  const LUNDI = "2030-03-04";
+  const FUSEAU = "Europe/Paris";
+  const m = { jour: LUNDI, maintenant: instantLocal(LUNDI, 0, FUSEAU), fuseau: FUSEAU };
+  const semaine = () => lire.seancesEntre(b, LUNDI, ajouterJours(LUNDI, 6));
+  const occuper = (jour: string, de: number, a: number) =>
+    b.ecrire([
+      {
+        action: "enregistrer",
+        table: "creneaux_occupes",
+        champs: {
+          cle: `${jour}-${de}`,
+          debut_utc: new Date(instantLocal(jour, de, FUSEAU)).toISOString(),
+          fin_utc: new Date(instantLocal(jour, a, FUSEAU)).toISOString(),
+        },
+      },
+    ]);
+  const garder = async () => {
+    const p = await preparerSemaine(b, LUNDI, m);
+    if (!p?.possible) throw new Error(JSON.stringify(p));
+    await garderSemaine(b, LUNDI, m, p);
+  };
+  beforeEach(async () => {
+    expect(await preparerSemaine(b, LUNDI, m)).toBeNull();
+    await regler(b, "plan.cadre", CADRE_NEUTRE);
+    await regler(b, "plan.niveau", { jour: LUNDI, plus_longue_m: 15000, habituelle_m: 10000, habituelle_s: 3900 });
+  });
+
+  it("n'enregistre rien avant l'accord, puis remplace sans doubler", async () => {
+    await preparerSemaine(b, LUNDI, m);
+    expect(await semaine()).toEqual([]);
+    await garder();
+    const avant = await semaine();
+    expect(avant.map((s) => s.type)).toContain("longue");
+    expect(await lire.reglage(b, "plan.depart", null)).toBe(LUNDI);
+    await garder();
+    const sansId = (l: Seance[]) => l.map(({ id: _, ...s }) => s);
+    expect(sansId(await semaine())).toEqual(sansId(avant));
+  });
+  it("ne touche pas à une séance déplacée par la personne", async () => {
+    await garder();
+    const cotes = (await semaine()).find((s) => s.type === "cotes")!;
+    const mercredi = ajouterJours(LUNDI, 2);
+    expect(await deplacer(b, cotes, mercredi, FUSEAU)).toEqual([]);
+    await garder();
+    const l = await semaine();
+    expect(l.filter((s) => s.type === "cotes").map((s) => [s.id, s.jour])).toEqual([[cotes.id, mercredi]]);
+  });
+  it("refuse un déplacement qui rapproche deux séances dures, et garde l'heure locale", async () => {
+    await garder();
+    const cotes = (await semaine()).find((s) => s.type === "cotes")!;
+    expect(await deplacer(b, cotes, ajouterJours(LUNDI, 5), FUSEAU)).toMatchObject([{ regle: "dures_trop_proches" }]);
+    expect((await lire.seance(b, cotes.id))!.jour).toBe(cotes.jour);
+    const facile = (await semaine()).find((s) => s.type === "endurance")!;
+    // L'heure d'été commence le 31 mars.
+    await deplacer(b, facile, "2030-04-02", FUSEAU);
+    const { debut_utc } = (await lire.seance(b, facile.id))!;
+    expect(Date.parse(debut_utc!) - instantLocal("2030-04-02", 0, FUSEAU)).toBe(
+      Date.parse(facile.debut_utc!) - instantLocal(facile.jour, 0, FUSEAU),
+    );
+  });
+  it("une réunion ajoutée bloque la séance et propose autre chose en un geste", async () => {
+    await garder();
+    expect(await seancesBloquees(b, m)).toEqual([]);
+    const cotes = (await semaine()).find((s) => s.type === "cotes")!;
+    await occuper(cotes.jour, 420, 1190);
+    const [blocage, renfo] = await seancesBloquees(b, m);
+    expect([blocage!.seance.id, renfo!.seance.type]).toEqual([cotes.id, "renforcement"]);
+    const courte = blocage!.choix.find((c) => c.courte)!;
+    await choisirCreneau(b, blocage!.seance, courte);
+    expect(await lire.seance(b, cotes.id)).toMatchObject({ debut_utc: courte.debut_utc, origine: "saisie" });
+    expect((await lire.seance(b, cotes.id))!.duree_s).toBeLessThan(cotes.duree_s);
+    expect((await seancesBloquees(b, m)).map((x) => x.seance.id)).not.toContain(cotes.id);
+  });
+  it("une douleur annule aussi le renforcement du jour, et tout revient ensemble", async () => {
+    await garder();
+    const mardi = ajouterJours(LUNDI, 1);
+    const etats = async () => (await lire.seancesEntre(b, mardi, mardi)).map((s) => s.etat);
+    await noterRessenti(b, mardi, { jour: mardi, sortie_id: null }, { douleur: 7 });
+    expect(await etats()).toEqual(["annulee", "annulee"]);
+    await noterRessenti(b, mardi, { jour: mardi, sortie_id: null }, { douleur: 0 });
+    expect(await etats()).toEqual(["prevue", "prevue"]);
+  });
+  it("marque les séances manquées, et une sortie importée plus tard les retrouve", async () => {
+    const id = await seance();
+    await marquerManquees(b, JOUR);
+    expect((await lire.seance(b, id))!.etat).toBe("prevue");
+    await marquerManquees(b, "2030-03-06");
+    expect((await lire.seance(b, id))!.etat).toBe("manquee");
+    await importerSortie(b, sortie(), null);
+    expect((await lire.seance(b, id))!.etat).toBe("faite");
+  });
 });

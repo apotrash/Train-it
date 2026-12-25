@@ -5,7 +5,7 @@ use crate::erreur::Res;
 pub trait Coffre: Send + Sync {
     fn lire(&self, cle: &str) -> Res<Option<String>>;
     fn ranger(&self, cle: &str, secret: &str) -> Res<()>;
-    /// Sans erreur si la clé est absente.
+    /// Sans erreur si la clé n'existe pas.
     fn effacer(&self, cle: &str) -> Res<()>;
 }
 
@@ -64,9 +64,9 @@ impl Coffre for Memoire {
     }
 }
 
-pub fn du_systeme() -> Box<dyn Coffre> {
+pub fn du_systeme() -> std::sync::Arc<dyn Coffre> {
     #[cfg(target_os = "macos")]
-    return Box::new(Trousseau);
+    return std::sync::Arc::new(Trousseau);
     #[cfg(not(target_os = "macos"))]
-    Box::new(Memoire::default())
+    std::sync::Arc::new(Memoire::default())
 }

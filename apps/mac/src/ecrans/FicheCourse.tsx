@@ -4,7 +4,7 @@ import {
   type Course,
   estVide,
   type Passage,
-  type Proposition,
+  type PropositionCourse,
   type Source,
   sourcesApresSaisie,
   type ValeursCourse,
@@ -18,7 +18,7 @@ import { Bloc, Bouton, Case, Champ, Choix, Discret, Formulaire, Ligne, Message, 
 export const ROLES = { principale: "Course principale", etape: "Course d'étape" };
 
 /** `site_lu_le` : seulement si le site lui-même a été lu, pas un PDF ni un texte collé. */
-export type Brouillon = { nom?: string; site?: string; proposition?: Proposition; site_lu_le?: string };
+export type Brouillon = { nom?: string; site?: string; proposition?: PropositionCourse; site_lu_le?: string };
 
 export function texteSource(s: Source): string {
   if (s.page === null) return `Saisi par toi le ${instant(s.lu_le)}`;

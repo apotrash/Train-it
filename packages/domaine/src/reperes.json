@@ -53,8 +53,18 @@
     "lu_le": "2026-12-25",
     "solidite": "faible"
   },
-  "plage_habituelle_j": { "valeur": 28, "source": null, "lu_le": "2026-12-25", "solidite": "prudence" },
-  "plage_mesures_min": { "valeur": 14, "source": null, "lu_le": "2026-12-25", "solidite": "prudence" },
+  "plage_habituelle_j": {
+    "valeur": 28,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
+  "plage_mesures_min": {
+    "valeur": 14,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
   "nuit_courte_h": {
     "valeur": 6,
     "source": null,
@@ -69,14 +79,100 @@
     "solidite": "prudence",
     "note": "Le ressenti suit bien la charge ; le seuil exact est un choix de départ."
   },
-  "douleur_rouge": { "valeur": 5, "source": null, "lu_le": "2026-12-25", "solidite": "prudence" },
-  "duree_orange_facteur": { "valeur": 0.67, "source": null, "lu_le": "2026-12-25", "solidite": "prudence" },
+  "douleur_rouge": {
+    "valeur": 5,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
+  "duree_orange_facteur": {
+    "valeur": 0.67,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
   "affutage_j": {
     "valeur": 12,
     "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10171681/",
     "lu_le": "2026-12-25",
     "solidite": "moyenne"
   },
-  "poids_fenetre_j": { "valeur": 7, "source": null, "lu_le": "2026-12-25", "solidite": "prudence" },
-  "poids_mesures_min": { "valeur": 3, "source": null, "lu_le": "2026-12-25", "solidite": "prudence" }
+  "poids_fenetre_j": {
+    "valeur": 7,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
+  "poids_mesures_min": {
+    "valeur": 3,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
+  "semaine_allegee_toutes_les": {
+    "valeur": 4,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Aucun essai trouvé chez des coureurs."
+  },
+  "semaine_allegee_facteur": {
+    "valeur": 0.75,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
+  "affutage_facteur": {
+    "valeur": 0.5,
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10171681/",
+    "lu_le": "2026-12-25",
+    "solidite": "moyenne",
+    "note": "Volume réduit de 41 à 60 %, sans baisser l'intensité."
+  },
+  "longue_max_base_h": {
+    "valeur": 2.5,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Durée maximale d'une sortie longue pendant la phase de base."
+  },
+  "longue_max_developpement_h": {
+    "valeur": 4.5,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
+  "longue_max_specifique_h": {
+    "valeur": 6,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  },
+  "repetitions_cotes": {
+    "valeur": 6,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Montées d'une minute, retour en marchant."
+  },
+  "renforcement_min": {
+    "valeur": 30,
+    "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC11052887/",
+    "lu_le": "2026-12-25",
+    "solidite": "moyenne",
+    "note": "Deux fois par semaine, technique d'abord."
+  },
+  "version_courte_facteur": {
+    "valeur": 0.5,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Séance raccourcie quand le travail déborde."
+  },
+  "version_courte_min": {
+    "valeur": 20,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence"
+  }
 }

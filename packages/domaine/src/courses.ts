@@ -39,7 +39,7 @@ export type Lecture = {
 };
 
 export type ValeursCourse = Partial<Pick<Course, ChampCourse>>;
-export type Proposition = {
+export type PropositionCourse = {
   valeurs: ValeursCourse;
   sources: Course["sources"];
   /** Informations rendues par l'IA mais introuvables dans les pages, donc écartées. */
@@ -120,7 +120,7 @@ function convertir(champ: string, valeur: string): Lu | null {
  * Garde une information seulement si son extrait figure dans une page lue et contient bien la valeur.
  * Depuis un PDF, l'extrait ne peut pas être retrouvé : l'information est gardée et marquée à vérifier.
  */
-export function controler(l: Lecture): Proposition {
+export function controler(l: Lecture): PropositionCourse {
   const pages = l.pages.map((p) => ({ ...p, texte: p.texte === null ? null : normaliser(p.texte) }));
   const source = (page: string, extrait: string): Source | null => {
     const e = normaliser(extrait);
@@ -131,7 +131,7 @@ export function controler(l: Lecture): Proposition {
     const p = lue ?? pdf;
     return p ? { page: p.adresse, lu_le: l.lu_le, extrait: extrait.trim(), verifie: lue !== undefined } : null;
   };
-  const r: Proposition = { valeurs: {}, sources: {}, ecartees: [] };
+  const r: PropositionCourse = { valeurs: {}, sources: {}, ecartees: [] };
   const ecarter = (c: ChampCourse) => {
     if (!r.ecartees.includes(c)) r.ecartees.push(c);
   };
@@ -201,7 +201,7 @@ export const estVide = (v: ValeurCourse | undefined): boolean =>
 /** D'où vient chaque valeur au moment d'enregistrer : de l'import si elle n'a pas été corrigée, sinon de la personne. */
 export function sourcesApresSaisie(
   saisies: ValeursCourse,
-  import_: Proposition | null,
+  import_: PropositionCourse | null,
   avant: Course | null,
   instant: string,
 ): Course["sources"] {
@@ -222,7 +222,7 @@ export function sourcesApresSaisie(
 const REFORMULABLES: readonly ChampCourse[] = ["lieu", "prix", "passages", "materiel"];
 
 /** Ce que le site dit aujourd'hui de différent. Une valeur déjà refusée n'est pas proposée une seconde fois. */
-export function changements(course: Course, lue: Proposition, l: Lecture): Changement[] {
+export function changements(course: Course, lue: PropositionCourse, l: Lecture): Changement[] {
   const textes = l.pages.flatMap((p) => (p.texte === null ? [] : [normaliser(p.texte)]));
   const encorePublie = (s: string) => textes.some((t) => t.includes(normaliser(s)));
   const inchange = (c: ChampCourse): boolean => {

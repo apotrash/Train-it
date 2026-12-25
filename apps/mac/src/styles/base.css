@@ -35,3 +35,9 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .depot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--fond-discret); font-size: var(--taille-titre); z-index: 10; }
 .carte { height: var(--hauteur-carte); }
 .repere { width: 14px; height: 14px; border-radius: 50%; background: var(--trace); border: 2px solid var(--trace-bord); }
+h3 { font-size: var(--taille-petite); margin: 0; }
+.semaine { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--e1); }
+.semaine > li { min-height: 160px; padding: var(--e1); border: 1px solid var(--bord); border-radius: var(--arrondi); display: flex; flex-direction: column; gap: var(--e1); overflow-wrap: anywhere; }
+.semaine > li[aria-current] { border-color: var(--action); }
+.carte-seance { background: var(--fond-discret); border-radius: var(--arrondi); padding: var(--e2); font-size: var(--taille-petite); display: flex; flex-direction: column; gap: var(--e1); }
+.carte-seance[draggable="true"] { cursor: grab; }

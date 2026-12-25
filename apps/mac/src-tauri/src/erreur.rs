@@ -41,6 +41,16 @@ pub enum Erreur {
     SiteIllisible,
     #[error("PDF attendu, de 20 Mo au plus")]
     DocumentRefuse,
+    #[error("identifiants refusés : {0}")]
+    IdentifiantsRefuses(String),
+    #[error("autorisation refusée : {0}")]
+    AutorisationRefusee(String),
+    #[error("connexion abandonnée")]
+    ConnexionAbandonnee,
+    #[error("aucune réponse dans le délai prévu")]
+    ConnexionExpiree,
+    #[error("service injoignable : {0}")]
+    ServiceInjoignable(String),
     #[error("base : {0}")]
     Sql(rusqlite::Error),
     #[error("fichier : {0}")]
@@ -71,6 +81,11 @@ impl Erreur {
             Self::ReponseInexploitable(_) => "reponse_inexploitable",
             Self::SiteIllisible => "site_illisible",
             Self::DocumentRefuse => "document_refuse",
+            Self::IdentifiantsRefuses(_) => "identifiants_refuses",
+            Self::AutorisationRefusee(_) => "autorisation_refusee",
+            Self::ConnexionAbandonnee => "connexion_abandonnee",
+            Self::ConnexionExpiree => "connexion_expiree",
+            Self::ServiceInjoignable(_) => "service_injoignable",
             Self::Sql(_) => "sql",
             Self::Fichier(_) => "fichier",
         }
