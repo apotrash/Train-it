@@ -1,0 +1,52 @@
+name: Vérifier
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verifier:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libwebkit2gtk-4.1-dev librsvg2-dev libayatana-appindicator3-dev webkit2gtk-driver xvfb dbus-x11
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: pnpm
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mac/src-tauri
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm verifier
+      - run: pnpm app --no-bundle --debug
+      - run: timeout 180 pnpm parcours
+  mac:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mac/src-tauri
+      - run: ./installer.command
+      - name: L'app s'ouvre et crée sa base
+        run: |
+          for i in $(seq 30); do
+            [ -f "$HOME/Library/Application Support/local.trainit.mac/train-it.db" ] && break
+            sleep 1
+          done
+          sleep 5
+          pgrep -f "Train-it.app/Contents/MacOS/"
+          sqlite3 "$HOME/Library/Application Support/local.trainit.mac/train-it.db" "PRAGMA user_version; SELECT count(*) FROM profils;"
+      - name: Tests Rust sur Mac
+        run: cargo test --locked
+        working-directory: apps/mac/src-tauri

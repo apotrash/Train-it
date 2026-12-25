@@ -1,0 +1,223 @@
+/**
+ * Parcours automatisé dans la vraie app, sur une base vide et des données fictives.
+ * Linux seulement (Apple ne fournit pas de pilote pour WKWebView). Il faut webkit2gtk-driver et Xvfb.
+ * Avant : pnpm app --no-bundle --debug
+ */
+import { spawn, spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { setTimeout as attendre } from "node:timers/promises";
+import { fabriquerFit } from "../packages/fit/test/fabriquer.ts";
+
+const RACINE = join(import.meta.dirname, "..");
+const APP = process.env.TRAIN_IT ?? join(RACINE, "apps/mac/src-tauri/target/debug/train-it");
+const CAPTURES = join(RACINE, "captures");
+const PORT = 4455;
+const donnees = mkdtempSync(join(tmpdir(), "train-it-"));
+const cloud = mkdtempSync(join(tmpdir(), "train-it-cloud-"));
+mkdirSync(CAPTURES, { recursive: true });
+
+const pilote = spawn(
+  "dbus-run-session",
+  ["--", "xvfb-run", "-a", "-s", "-screen 0 1400x1000x24", "WebKitWebDriver", `--port=${PORT}`],
+  {
+    stdio: "ignore",
+    detached: true,
+    // Autorise le pilotage de la fenêtre, comme le fait tauri-driver.
+    env: { ...process.env, TAURI_AUTOMATION: "true", TAURI_WEBVIEW_AUTOMATION: "true" },
+  },
+);
+process.once("SIGTERM", () => {
+  process.kill(-pilote.pid);
+  process.exit(1);
+});
+let session = "";
+
+async function wd(methode, chemin, corps) {
+  const r = await fetch(`http://127.0.0.1:${PORT}${chemin}`, {
+    method: methode,
+    ...(corps ? { body: JSON.stringify(corps) } : {}),
+  });
+  const { value } = await r.json();
+  if (value?.error) throw new Error(`${value.error} : ${value.message}`);
+  return value;
+}
+const js = (script, ...args) => wd("POST", `/session/${session}/execute/sync`, { script, args });
+
+async function ouvrir() {
+  const capabilities = { alwaysMatch: { "webkitgtk:browserOptions": { binary: APP, args: ["--donnees", donnees] } } };
+  session = (await wd("POST", "/session", { capabilities })).sessionId;
+}
+async function fermer() {
+  await wd("DELETE", `/session/${session}`);
+  await attendre(500);
+  // Le pilote doit avoir arrêté l'app : sinon la réouverture ne prouverait rien.
+  exiger(spawnSync("pgrep", ["-f", "--", `--donnees ${donnees}`]).status === 1, "L'app tourne encore.");
+}
+async function voir(texte, delai = 10_000) {
+  const fin = Date.now() + delai;
+  while (Date.now() < fin) {
+    if (await js("return document.body.innerText.includes(arguments[0])", texte)) return;
+    await attendre(50);
+  }
+  throw new Error(`Texte absent : « ${texte} »\n${await js("return document.body.innerText")}`);
+}
+async function cliquer(texte) {
+  await voir(texte);
+  const fait = await js(
+    "const b=[...document.querySelectorAll('button')].find(b=>b.textContent.trim()===arguments[0]); b?.click(); return !!b",
+    texte,
+  );
+  if (!fait) throw new Error(`Bouton absent : « ${texte} »`);
+}
+async function remplir(valeurs) {
+  for (const [nom, v] of Object.entries(valeurs)) {
+    const fait = await js(
+      "const c=document.querySelector('[name='+arguments[0]+']'); if(c) c.value=arguments[1]; return !!c",
+      nom,
+      String(v),
+    );
+    if (!fait) throw new Error(`Champ absent : ${nom}`);
+  }
+}
+async function capture(nom) {
+  writeFileSync(join(CAPTURES, `${nom}.png`), Buffer.from(await wd("GET", `/session/${session}/screenshot`), "base64"));
+}
+async function deposer(nom, octets) {
+  await js(
+    `const o=Uint8Array.from(atob(arguments[1]),c=>c.charCodeAt(0)); const d=new DataTransfer();
+     d.items.add(new File([o],arguments[0])); window.dispatchEvent(new DragEvent("drop",{dataTransfer:d,bubbles:true,cancelable:true}))`,
+    nom,
+    Buffer.from(octets).toString("base64"),
+  );
+}
+const jour = (n = 0) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE");
+const etape = (nom) => console.log(`ok    ${nom}`);
+const exiger = (vrai, dit) => {
+  if (!vrai) throw new Error(dit);
+};
+
+try {
+  for (let i = 0; ; i++) {
+    try {
+      await wd("GET", "/status");
+      break;
+    } catch (e) {
+      if (i > 50) throw e;
+      await attendre(200);
+    }
+  }
+  await ouvrir();
+  await voir("Pas de séance prévue aujourd'hui.");
+  await capture("1-premiere-ouverture");
+  etape("première ouverture, base vide");
+
+  await cliquer("Courses");
+  await cliquer("Ajouter une course");
+  await remplir({ nom: "Trail fictif", jour: jour(200), distance: 50, denivele: 1800 });
+  await cliquer("Enregistrer");
+  await voir("dans 200 jours");
+  await capture("2-courses");
+  etape("course ajoutée, décompte affiché");
+
+  await cliquer("Planning");
+  await cliquer("Ajouter une séance");
+  await remplir({ jour: jour(), type: "cotes", duree: 60 });
+  await cliquer("Enregistrer");
+  await voir("Côtes, 1 h 00");
+  await capture("3-planning");
+  etape("séance ajoutée");
+
+  await cliquer("Aujourd'hui");
+  await voir("dans 200 jours, phase Base");
+  await remplir({ fatigue: 3, douleur: 2, douleur_zone: "mollet" });
+  await cliquer("Enregistrer le ressenti");
+  await voir("Orange : allège aujourd'hui");
+  await voir("Endurance facile, 40 min");
+  await capture("4-seance-allegee");
+  await cliquer("Revenir à la séance d'origine");
+  await voir("Côtes, 1 h 00");
+  etape("douleur légère : séance allégée, raison visible, retour en arrière");
+
+  const debut = new Date(Date.now() - 3 * 3_600_000);
+  const fit = fabriquerFit({
+    debut,
+    duree_s: 36_000 / 10,
+    altitude: (t) => 100 + 60 * Math.sin(t / 300),
+    fc: (t) => 140 + 10 * Math.sin(t / 200),
+  });
+  await deposer("fictive.fit", fit);
+  await voir("1 sortie importée.");
+  await deposer("fictive.fit", fit);
+  await voir("1 sortie était déjà là.");
+  await deposer("faux.fit", new TextEncoder().encode("pas un fichier de montre"));
+  await voir("n'est pas au format FIT");
+  etape("import par dépôt, doublon et fichier faux reconnus");
+
+  const t = Date.now();
+  await js("document.querySelector('.liste .lien').click()");
+  await voir("Allure ajustée à la pente");
+  while (
+    !(await js(
+      "return document.querySelectorAll('.uplot canvas').length === 2 && !!document.querySelector('.carte canvas')",
+    ))
+  ) {
+    if (Date.now() - t > 15_000) throw new Error("La carte ou les courbes ne s'affichent pas.");
+    await attendre(20);
+  }
+  etape(`sortie, carte et courbes affichées en ${Date.now() - t} ms (rendu logiciel)`);
+  await attendre(1500);
+  await capture("5-sortie");
+
+  await cliquer("Moi");
+  await remplir({ dossier: cloud }).catch(async () => {
+    await cliquer("Changer de dossier");
+    await remplir({ dossier: cloud });
+  });
+  await cliquer("Utiliser ce dossier");
+  await cliquer("Activer la sauvegarde");
+  await voir("Note ces douze mots");
+  const phrase = await js("return document.querySelector('.phrase').textContent");
+  exiger(phrase.split(" ").length === 12, "La phrase doit avoir douze mots.");
+  await cliquer("C'est noté");
+  await remplir({ phrase });
+  await cliquer("Activer");
+  await voir("Dernière sauvegarde");
+  await cliquer("Essayer une restauration");
+  await voir("Dernier essai de restauration réussi");
+  await capture("6-moi");
+  exiger(readdirSync(join(cloud, "Train-it", "originaux")).length === 1, "Le fichier d'origine doit être sauvegardé.");
+  etape("sauvegarde chiffrée activée, essai de restauration réussi");
+
+  await fermer();
+  await ouvrir();
+  await voir("dans 200 jours");
+  await voir("Faite");
+  await cliquer("Moi");
+  await voir("Ouverture en");
+  const ms = Number((await js("return document.body.innerText")).match(/Ouverture en (\d+) ms/)[1]);
+  etape(`tout est retrouvé après fermeture ; ouverture en ${ms} ms (machine de test)`);
+  await fermer();
+
+  // Base abîmée : l'app s'ouvre sur l'écran de secours et la sauvegarde répare tout.
+  for (const f of ["train-it.db-wal", "train-it.db-shm"]) rmSync(join(donnees, f), { force: true });
+  writeFileSync(join(donnees, "train-it.db"), Buffer.alloc(20_000, 7));
+  await ouvrir();
+  await voir("Tes données ne peuvent pas être ouvertes");
+  await remplir({ dossier: join(cloud, "Train-it") });
+  await cliquer("Chercher dans ce dossier");
+  await voir("Phrase de récupération");
+  await capture("7-secours");
+  await remplir({ phrase });
+  await cliquer("Restaurer");
+  await voir("dans 200 jours");
+  etape("base abîmée réparée depuis la sauvegarde");
+  await fermer();
+} catch (e) {
+  console.error(`ÉCHEC ${e.message}`);
+  if (session) await capture("echec").catch(() => {});
+  process.exitCode = 1;
+} finally {
+  process.kill(-pilote.pid);
+}

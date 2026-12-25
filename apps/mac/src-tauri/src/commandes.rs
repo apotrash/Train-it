@@ -1,0 +1,159 @@
+//! Les seules demandes que l'interface peut adresser à Rust.
+
+use crate::{
+    Etat,
+    base::{self, Operation},
+    erreur::{Erreur, Res},
+    originaux, sauvegarde, synchro, systeme,
+};
+use chrono::Local;
+use serde_json::{Map, Value};
+use std::path::Path;
+use tauri::{
+    AppHandle, Emitter, Manager, State,
+    ipc::{InvokeBody, Request, Response},
+};
+use tauri_plugin_autostart::ManagerExt;
+
+pub const MODIFIEES: &str = "donnees-modifiees";
+
+type E<'a> = State<'a, Etat>;
+
+#[tauri::command(async)]
+pub fn base_lire(e: E, sql: String, parametres: Vec<Value>) -> Res<Vec<Map<String, Value>>> {
+    e.base.lire(&sql, &parametres)
+}
+
+#[tauri::command(async)]
+pub fn base_ecrire(app: AppHandle, e: E, operations: Vec<Operation>) -> Res<Vec<String>> {
+    let ids = e.base.avec_ecriture(|db| base::ecrire(db, "app", &operations))?;
+    let _ = app.emit(MODIFIEES, ());
+    Ok(ids)
+}
+
+#[tauri::command(async)]
+pub fn courbes_lire(e: E, sortie: String) -> Res<Response> {
+    let c = e.base.blob("SELECT donnees FROM courbes WHERE sortie_id = ?", &sortie)?;
+    c.map(Response::new).ok_or(Erreur::Introuvable(sortie))
+}
+
+/// Le fichier arrive en octets bruts, son nom dans l'en-tête `nom` (encodé pour une adresse web).
+#[tauri::command(async)]
+pub fn original_ranger(e: E, requete: Request<'_>) -> Res<originaux::Range> {
+    let InvokeBody::Raw(contenu) = requete.body() else {
+        return Err(Erreur::DemandeRefusee("fichier attendu".into()));
+    };
+    let nom = requete.headers().get("nom").and_then(|n| n.to_str().ok()).unwrap_or("fichier");
+    originaux::ranger(&e.base, nom, contenu)
+}
+
+#[tauri::command(async)]
+pub fn original_lire(e: E, empreinte: String) -> Res<Response> {
+    originaux::lire(&e.base, &empreinte).map(Response::new)
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_etat(e: E) -> Res<sauvegarde::Etat> {
+    sauvegarde::etat(&e.base)
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_phrase() -> Res<String> {
+    sauvegarde::nouvelle_phrase()
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_activer(e: E, phrase: String) -> Res<()> {
+    sauvegarde::activer(&e.base, e.coffre.as_ref(), &phrase)?;
+    sauvegarde::sauvegarder(&e.base, Local::now().date_naive())
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_dossier(e: E, chemin: String) -> Res<()> {
+    sauvegarde::choisir_dossier(&e.base, &chemin)
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_maintenant(e: E) -> Res<()> {
+    sauvegarde::sauvegarder(&e.base, Local::now().date_naive())
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_essayer(e: E) -> Res<()> {
+    sauvegarde::essayer(&e.base, e.coffre.as_ref())
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_copies(e: E, dossier: Option<String>) -> Res<Vec<sauvegarde::Copie>> {
+    sauvegarde::copies_connues(&e.base, dossier.as_deref())
+}
+
+#[tauri::command(async)]
+pub fn sauvegarde_restaurer(app: AppHandle, e: E, fichier: String, phrase: String) -> Res<()> {
+    sauvegarde::restaurer(&e.base, e.coffre.as_ref(), Path::new(&fichier), &phrase)?;
+    let _ = app.emit(MODIFIEES, ());
+    Ok(())
+}
+
+/// Services pris en charge par cette version, connectés ou non.
+#[tauri::command(async)]
+pub fn connexions(e: E) -> Res<Vec<synchro::Connexion>> {
+    e.connecteurs
+        .iter()
+        .map(|k| {
+            Ok(synchro::lire(&e.base, k.service())?.unwrap_or_else(|| synchro::Connexion {
+                service: k.service().into(),
+                etat: "absente".into(),
+                ..Default::default()
+            }))
+        })
+        .collect()
+}
+
+#[tauri::command]
+pub fn synchroniser(e: E) {
+    e.reveiller();
+}
+
+#[tauri::command(async)]
+pub fn systeme_etat(e: E) -> systeme::Systeme {
+    let m = systeme::memoire();
+    systeme::Systeme {
+        version: env!("CARGO_PKG_VERSION"),
+        disque_chiffre: systeme::disque_chiffre(),
+        dossier: e.base.dossier().display().to_string(),
+        memoire_mo: (!m.is_empty()).then(|| m.iter().map(|(_, v)| v).sum::<f64>() as u64),
+    }
+}
+
+/// L'écran prévient quand la séance du jour est affichée. Rend le temps écoulé depuis le lancement.
+#[tauri::command]
+pub fn pret(app: AppHandle, e: E) -> u64 {
+    let mut o = e.ouverture_ms.lock().unwrap_or_else(|p| p.into_inner());
+    if o.is_none()
+        && !crate::discret()
+        && let Some(f) = app.get_webview_window("principale")
+    {
+        let _ = f.show();
+    }
+    *o.get_or_insert_with(|| u64::try_from(e.debut.elapsed().as_millis()).unwrap_or(u64::MAX))
+}
+
+/// Une ligne sous l'icône de la barre des menus, par exemple « Endurance facile, 45 min ».
+#[tauri::command]
+pub fn resume_du_jour(e: E, texte: String) {
+    if let Some(l) = e.ligne_menu.lock().unwrap_or_else(|p| p.into_inner()).as_ref() {
+        let _ = l.set_text(texte);
+    }
+}
+
+#[tauri::command(async)]
+pub fn demarrage_auto(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command(async)]
+pub fn regler_demarrage_auto(app: AppHandle, actif: bool) -> Res<()> {
+    let a = app.autolaunch();
+    if actif { a.enable() } else { a.disable() }.map_err(|e| Erreur::Fichier(std::io::Error::other(e.to_string())))
+}

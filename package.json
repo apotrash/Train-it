@@ -1,0 +1,27 @@
+{
+  "name": "train-it",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "dev": "pnpm --filter @train-it/mac tauri dev",
+    "app": "pnpm --filter @train-it/mac tauri build",
+    "format": "biome check --write .",
+    "couches": "node outils/verifier-couches.mjs",
+    "types": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "verifier": "node outils/verifier.mjs",
+    "parcours": "node outils/parcours.mjs"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.12",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}

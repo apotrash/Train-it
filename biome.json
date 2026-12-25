@@ -1,0 +1,13 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": { "includes": ["**", "!**/dist", "!**/target", "!**/gen", "!**/node_modules", "!pnpm-lock.yaml"] },
+  "formatter": { "indentStyle": "space", "lineWidth": 120 },
+  "linter": {
+    "rules": {
+      "preset": "recommended",
+      "style": { "noNonNullAssertion": "off" },
+      "suspicious": { "noAssignInExpressions": "off" }
+    }
+  },
+  "css": { "formatter": { "enabled": false } }
+}
