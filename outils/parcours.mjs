@@ -163,12 +163,26 @@ try {
       "return document.querySelectorAll('.uplot canvas').length === 2 && !!document.querySelector('.carte canvas')",
     ))
   ) {
-    if (Date.now() - t > 15_000) throw new Error("La carte ou les courbes ne s'affichent pas.");
+    if (Date.now() - t > 15_000) {
+      const webgl = await js("return !!document.createElement('canvas').getContext('webgl2')");
+      throw new Error(`Carte ou courbes absentes (WebGL : ${webgl})\n${await js("return document.body.innerText")}`);
+    }
     await attendre(20);
   }
   etape(`sortie, carte et courbes affichées en ${Date.now() - t} ms (rendu logiciel)`);
   await attendre(1500);
   await capture("5-sortie");
+
+  // Sans accélération graphique, la carte manque mais la sortie reste lisible.
+  await cliquer("Toutes les sorties");
+  await js(
+    "const g=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...a){return t.startsWith('webgl')?null:g.call(this,t,...a)}",
+  );
+  await voir("1 h 00");
+  await js("document.querySelector('.liste .lien').click()");
+  await voir("La carte ne peut pas s'afficher");
+  await voir("Courbes selon la distance");
+  etape("sans carte graphique, le reste de la sortie s'affiche");
 
   await cliquer("Moi");
   await remplir({ dossier: cloud }).catch(async () => {

@@ -31,13 +31,22 @@ function Carte({ m, surOuverture }: { m: Mesures; surOuverture: (c: CarteSortie 
   const [carte, setCarte] = useState<CarteSortie | null>(null);
   const [relief, setRelief] = useState(false);
   const [panne, setPanne] = useState(false);
+  const [impossible, setImpossible] = useState(false);
   const signaler = useRef(surOuverture);
   signaler.current = surOuverture;
   const situee = m.lat.some((v) => !Number.isNaN(v));
 
   useEffect(() => {
     if (!cadre.current || !situee) return;
-    const c = ouvrirCarte(cadre.current, m, () => setPanne(true));
+    let c: CarteSortie;
+    try {
+      c = ouvrirCarte(cadre.current, m, () => setPanne(true));
+    } catch (e) {
+      // Sans accélération graphique, MapLibre s'arrête. Le reste de la sortie doit rester lisible.
+      console.error(e);
+      setImpossible(true);
+      return;
+    }
     setCarte(c);
     signaler.current(c);
     return () => {
@@ -47,6 +56,7 @@ function Carte({ m, surOuverture }: { m: Mesures; surOuverture: (c: CarteSortie 
   }, [m, situee]);
 
   if (!situee) return <Discret>Cette sortie n'a pas de position GPS.</Discret>;
+  if (impossible) return <Message>La carte ne peut pas s'afficher sur cet appareil.</Message>;
   return (
     <Bloc titre="Carte">
       <div ref={cadre} className="carte" />

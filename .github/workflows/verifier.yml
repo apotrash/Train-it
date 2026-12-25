@@ -29,6 +29,12 @@ jobs:
       - run: pnpm verifier
       - run: pnpm app --no-bundle --debug
       - run: timeout 180 pnpm parcours
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: captures
+          path: captures
+          if-no-files-found: ignore
   mac:
     runs-on: macos-15
     timeout-minutes: 40
