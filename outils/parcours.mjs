@@ -307,6 +307,10 @@ try {
   await voir("Dernière sauvegarde");
   await cliquer("Essayer une restauration");
   await voir("Dernier essai de restauration réussi");
+  await cliquer("Activer les notifications");
+  await voir("Activées : deux par jour au plus");
+  // Laisse passer une vérification : une erreur viderait l'écran ou bloquerait la suite.
+  await attendre(3500);
   await capture("6-moi");
   exiger(readdirSync(join(cloud, "Train-it", "originaux")).length === 1, "Le fichier d'origine doit être sauvegardé.");
   etape("sauvegarde chiffrée activée, essai de restauration réussi");

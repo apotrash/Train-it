@@ -651,6 +651,7 @@ dependencies = [
  "iana-time-zone",
  "js-sys",
  "num-traits",
+ "serde",
  "wasm-bindgen",
  "windows-link 0.2.1",
 ]
@@ -2902,7 +2903,10 @@ version = "0.3.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9df9128cbbfef73cda168416ccf7f837b62737d748333bfe9ab71c245d76613e"
 dependencies = [
+ "bitflags",
+ "block2",
  "objc2",
+ "objc2-core-location",
  "objc2-foundation",
 ]
 
@@ -4882,11 +4886,15 @@ dependencies = [
  "base64 0.22.1",
  "bech32",
  "bip39",
+ "block2",
  "chrono",
  "getrandom 0.4.4",
  "hex",
  "hkdf",
  "libc",
+ "objc2",
+ "objc2-foundation",
+ "objc2-user-notifications",
  "reqwest",
  "rusqlite",
  "security-framework",

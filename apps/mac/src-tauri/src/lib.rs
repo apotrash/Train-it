@@ -1,4 +1,5 @@
 mod agenda;
+mod avis;
 mod base;
 mod coffre;
 mod commandes;
@@ -89,6 +90,9 @@ pub fn lancer() {
             commandes::agenda_connecter,
             commandes::agenda_abandonner,
             commandes::agenda_deconnecter,
+            commandes::avis_etat,
+            commandes::avis_regler,
+            commandes::avis_envoyer,
             commandes::systeme_etat,
             commandes::pret,
             commandes::demarrage_auto,

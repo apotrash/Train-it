@@ -1,7 +1,7 @@
 //! Les seules demandes que l'interface peut adresser à Rust.
 
 use crate::{
-    Etat, agenda,
+    Etat, agenda, avis,
     base::{self, Operation},
     erreur::{Erreur, Res},
     originaux, sauvegarde, synchro, systeme,
@@ -135,6 +135,23 @@ pub fn agenda_abandonner(e: E) {
 #[tauri::command]
 pub async fn agenda_deconnecter(app: AppHandle) -> Res<bool> {
     en_fond(app, |e| e.agenda.deconnecter(&e.base)).await
+}
+
+#[tauri::command(async)]
+pub fn avis_etat(e: E) -> Res<bool> {
+    avis::actifs(&e.base)
+}
+
+/// Rend faux si macOS n'a pas donné son accord.
+#[tauri::command]
+pub async fn avis_regler(app: AppHandle, actif: bool) -> Res<bool> {
+    en_fond(app, move |e| avis::regler(&e.base, actif)).await
+}
+
+/// N'émet pas `donnees-modifiees` : l'écran qui surveille se relancerait sans fin.
+#[tauri::command(async)]
+pub fn avis_envoyer(e: E, cle: String, titre: String, texte: String, vu: bool) -> Res<bool> {
+    avis::envoyer(&e.base, &cle, &titre, &texte, vu, Local::now())
 }
 
 /// Une attente du réseau ne doit pas occuper les fils qui servent les écrans.

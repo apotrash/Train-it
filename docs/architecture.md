@@ -25,6 +25,8 @@
 
 - **L'agenda ne dit que « occupé ».** L'autorisation demandée à Google ne permet pas de lire un titre, un lieu ou un participant. Un agenda illisible arrête la lecture : le croire vide libérerait des heures de travail. Se déconnecter efface les clés et les heures.
 
+- **Prévenir peu.** `avis.rs` limite à deux notifications par jour, entre 8 h et 21 h, jamais deux fois la même. Ce qui est vu dans l'app n'est pas renvoyé.
+
 ## Brancher un service
 
 1. Écrire un `Connecteur` dans son propre fichier Rust. Il ne connaît que la base et son service.

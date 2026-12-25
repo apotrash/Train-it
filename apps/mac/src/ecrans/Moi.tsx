@@ -1,6 +1,6 @@
 import { type NomRepere, REPERES } from "@train-it/domaine";
 import { useState } from "react";
-import { agenda, type Connexion, codeErreur, type Identifiants, sauvegarde, systeme } from "../systeme/pont.ts";
+import { agenda, avis, type Connexion, codeErreur, type Identifiants, sauvegarde, systeme } from "../systeme/pont.ts";
 import { relireTout, useRequete } from "../systeme/requetes.ts";
 import { instant, SERVICES, texteErreur } from "../textes.ts";
 import { Bloc, Bouton, Champ, Discret, Formulaire, Ligne, Message, Page, Selon } from "../ui/index.tsx";
@@ -19,6 +19,7 @@ export function Moi() {
         <Selon de={connexions}>{(liste) => liste.map((c) => <Service key={c.service} c={c} />)}</Selon>
         <Discret>Coros et Withings ne sont pas encore branchés. Les fichiers FIT s'importent dans Sorties.</Discret>
       </Bloc>
+      <Avis />
       <Sauvegarde />
       <Bloc titre="Ce Mac">
         <Selon de={etat}>
@@ -151,6 +152,33 @@ function etatDe(c: Connexion): string {
   if (c.etat === "absente") return "pas connecté.";
   if (c.etat === "autorisation_expiree") return "l'accès a expiré. Tes heures déjà lues restent utilisées.";
   return c.derniere_reussite ? `heures lues ${instant(c.derniere_reussite)}.` : "première lecture en cours.";
+}
+
+function Avis() {
+  const r = useRequete("avis", avis.actifs);
+  const [refus, setRefus] = useState(false);
+  const regler = async (actif: boolean) => setRefus(!(await avis.regler(actif)) && actif);
+  return (
+    <Bloc titre="Notifications">
+      <Selon de={r}>
+        {(actifs) => (
+          <Ligne>
+            <p>
+              {actifs
+                ? "Activées : deux par jour au plus, entre 8 h et 21 h."
+                : "Désactivées. Elles préviennent quand le travail bloque une séance ou quand elle est allégée."}
+            </p>
+            <Bouton onClick={() => regler(!actifs)}>
+              {actifs ? "Désactiver les notifications" : "Activer les notifications"}
+            </Bouton>
+          </Ligne>
+        )}
+      </Selon>
+      {refus && (
+        <Message>macOS n'a pas donné son accord. Autorise Train-it dans Réglages Système, Notifications.</Message>
+      )}
+    </Bloc>
+  );
 }
 
 function Sauvegarde() {
