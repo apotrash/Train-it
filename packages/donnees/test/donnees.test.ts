@@ -30,13 +30,17 @@ import {
   mettreEnPause,
   modeles,
   modifierSeance,
+  noterGlucides,
+  noterPoids,
   noterRessenti,
   nouvelId,
   pauses,
+  poidsActuel,
   preparerSemaine,
   profil,
   recalculerAnciennes,
   regler,
+  reperesNutrition,
   reprendre,
   resumeALire,
   resumeLu,
@@ -501,5 +505,28 @@ describe("résumé du dimanche", () => {
     expect((await resumeALire(b, jour(7)))!.semaine).toBe(LUNDI);
     await resumeLu(b, LUNDI);
     expect(await resumeALire(b, jour(7))).toBeNull();
+  });
+});
+
+describe("nutrition", () => {
+  const m = (jour: string) => ({ jour, maintenant: Date.parse(`${jour}T08:00:00Z`), fuseau: "Europe/Paris" });
+  it("garde une pesée saisie par jour, et oublie une pesée trop ancienne", async () => {
+    await expect(noterPoids(b, m(JOUR), 7)).rejects.toMatchObject({ code: "poids_invalide" });
+    await noterPoids(b, m(JOUR), 80);
+    await noterPoids(b, m(JOUR), 70);
+    expect(await poidsActuel(b, JOUR)).toEqual({ kg: 70, jour: JOUR, moyenne: false });
+    expect(await poidsActuel(b, ajouterJours(JOUR, 91))).toBeNull();
+    await noterPoids(b, m(ajouterJours(JOUR, 1)), 71);
+    await noterPoids(b, m(ajouterJours(JOUR, 2)), 72);
+    expect(await poidsActuel(b, ajouterJours(JOUR, 2))).toMatchObject({ kg: 71, moyenne: true });
+  });
+  it("retient les glucides d'une sortie avec la digestion notée", async () => {
+    const { id } = await importerSortie(b, { ...sortie(), duree_s: 7200 }, null);
+    await noterGlucides(b, id, 60);
+    expect((await reperesNutrition(b, JOUR)).palier.reussis).toBe(0);
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: id }, { digestion: 1 });
+    expect((await reperesNutrition(b, JOUR)).palier).toMatchObject({ g_h: 30, reussis: 1 });
+    await noterGlucides(b, id, null);
+    expect((await reperesNutrition(b, JOUR)).palier.reussis).toBe(0);
   });
 });

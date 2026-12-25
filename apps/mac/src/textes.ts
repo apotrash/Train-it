@@ -108,6 +108,7 @@ const ERREURS: Record<string, string> = {
   heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
   zones_incompletes: "Remplis les quatre limites de zone, ou laisse-les toutes vides.",
   zones_desordonnees: "Chaque limite de zone doit dépasser la précédente et rester sous ta FC maximale.",
+  poids_invalide: "Le poids doit être entre 30 et 250 kg.",
   sans_bloc: "Il faut au moins une partie.",
   duree_bloc: "Chaque partie doit durer au moins une seconde, et la séance au moins une minute.",
   repetitions: "Une récupération demande au moins deux répétitions, et 100 au plus.",
@@ -186,6 +187,8 @@ const nombre = (v: number, decimales = 0) =>
 export const ABSENT = "Pas de mesure";
 export const km = (m: number) => `${nombre(m / 1000, 1)} km`;
 export const metres = (m: number) => `${nombre(m)} m`;
+export const kilos = (kg: number) => `${nombre(kg, 1)} kg`;
+export const litres = (ml: number) => `${nombre(ml / 1000, 1)} L`;
 export function duree(s: number): string {
   const min = Math.round(s / 60);
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;

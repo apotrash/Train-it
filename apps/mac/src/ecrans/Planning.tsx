@@ -46,6 +46,7 @@ import {
 import { Ajustements } from "./Ajustements.tsx";
 import { Disponibilites, enMinutes } from "./Disponibilites.tsx";
 import { Contenu, EditeurSeance } from "./EditeurSeance.tsx";
+import { Nutrition } from "./Nutrition.tsx";
 import { EnPause, MettreEnPause } from "./Pause.tsx";
 import { Saison } from "./Saison.tsx";
 
@@ -221,6 +222,7 @@ function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
                             )}
                             {s.etat === "prevue" && (
                               <>
+                                <Nutrition s={s} jour={jour} />
                                 <Bouton onClick={() => setRetouche(s)}>Modifier</Bouton>
                                 <Bouton onClick={() => setEdition(s)}>Déplacer</Bouton>
                               </>
