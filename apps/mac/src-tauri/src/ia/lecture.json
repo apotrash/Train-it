@@ -1,0 +1,70 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["informations", "passages", "materiel"],
+  "properties": {
+    "informations": {
+      "type": "array",
+      "description": "Une entrée par information publiée. Une information absente n'a pas d'entrée.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["champ", "valeur", "page", "extrait"],
+        "properties": {
+          "champ": {
+            "type": "string",
+            "enum": [
+              "nom",
+              "jour",
+              "heure_depart",
+              "lieu",
+              "distance_km",
+              "denivele_m",
+              "temps_max_h",
+              "inscription_debut",
+              "inscription_fin",
+              "prix"
+            ]
+          },
+          "valeur": {
+            "type": "string",
+            "description": "jour et inscription : AAAA-MM-JJ. heure_depart : HH:MM. distance_km, denivele_m et temps_max_h : nombre seul. prix : montant et monnaie."
+          },
+          "page": { "type": "string", "description": "Adresse exacte de la page lue" },
+          "extrait": { "type": "string", "description": "Phrase ou cellule recopiée mot pour mot" }
+        }
+      }
+    },
+    "passages": {
+      "type": "array",
+      "description": "Points de passage publiés avec un ravitaillement ou une barrière horaire, dans l'ordre du parcours",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom", "km", "ravitaillement", "barriere", "page", "extrait"],
+        "properties": {
+          "nom": { "type": "string" },
+          "km": { "type": "string", "description": "Nombre seul, ou vide" },
+          "ravitaillement": { "type": "boolean" },
+          "barriere": { "type": "string", "description": "Barrière horaire telle que publiée, ou vide" },
+          "page": { "type": "string" },
+          "extrait": { "type": "string" }
+        }
+      }
+    },
+    "materiel": {
+      "type": "array",
+      "description": "Matériel obligatoire seulement, pas le matériel conseillé",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom", "page", "extrait"],
+        "properties": {
+          "nom": { "type": "string" },
+          "page": { "type": "string" },
+          "extrait": { "type": "string" }
+        }
+      }
+    }
+  }
+}

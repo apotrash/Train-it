@@ -26,6 +26,20 @@
     "solidite": "prudence",
     "note": "Signale sans bloquer. Seuil de départ à régler."
   },
+  "ecart_courses_j": {
+    "valeur": 28,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Signale sans bloquer. Seuil de départ, à régler selon la récupération."
+  },
+  "progression_tous_les_j": {
+    "valeur": 14,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Rythme supposé des hausses de la plus longue sortie, pour juger si une course arrive trop tôt."
+  },
   "vfc_fenetre_j": {
     "valeur": 7,
     "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8507742/",

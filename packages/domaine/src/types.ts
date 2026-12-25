@@ -61,7 +61,51 @@ export type Course = {
   distance_m: number | null;
   denivele_m: number | null;
   temps_max_s: number | null;
+  objectif: string | null;
+  site: string | null;
+  passages: Passage[];
+  materiel: string[];
+  inscription_debut: Jour | null;
+  inscription_fin: Jour | null;
+  /** Tel que publié, avec sa monnaie. */
+  prix: string | null;
+  /** Empreinte du fichier GPX rangé avec les originaux. */
+  trace: string | null;
+  sources: Partial<Record<ChampCourse, Source>>;
+  rappels_faits: NatureRappel[];
+  relue_le: string | null;
+  relecture_reussie: boolean | null;
+  changements: Changement[];
 };
+
+/** `barriere` garde les mots de l'organisateur : une heure, ou une durée depuis le départ. */
+export type Passage = { nom: string; km: number | null; ravitaillement: boolean; barriere: string | null };
+
+export type ChampCourse =
+  | "nom"
+  | "jour"
+  | "heure_depart"
+  | "lieu"
+  | "distance_m"
+  | "denivele_m"
+  | "temps_max_s"
+  | "inscription_debut"
+  | "inscription_fin"
+  | "prix"
+  | "passages"
+  | "materiel";
+export type ValeurCourse = Course[ChampCourse];
+
+/** `page` vaut `null` quand la personne a saisi la valeur. `refusee` : valeur du site qu'elle a écartée. */
+export type Source = {
+  page: string | null;
+  lu_le: string;
+  extrait: string | null;
+  verifie: boolean;
+  refusee?: ValeurCourse;
+};
+export type Changement = { champ: ChampCourse; apres: ValeurCourse; source: Source };
+export type NatureRappel = "inscription" | "justificatif" | "transport" | "materiel";
 
 export type Ressenti = {
   jour: Jour;

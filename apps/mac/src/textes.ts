@@ -1,15 +1,20 @@
 /** Mots et formats affichés. Un terme change ici, pas dans les écrans. */
 import {
   type Alerte,
+  type AlerteCourse,
   type AutreCreneau,
   type Bloc,
+  type ChampCourse,
   type EtatDuJour,
   type Explication,
   type Motif,
+  type NatureRappel,
   NOMS_SEANCE,
   type NomPhase,
+  type Passage,
   type Proposition,
   type Sport,
+  type ValeurCourse,
 } from "@train-it/domaine";
 
 export const TYPES_SEANCE = NOMS_SEANCE;
@@ -33,6 +38,26 @@ export const ETATS: Record<EtatDuJour["couleur"], string> = {
   rouge: "Rouge : repos aujourd'hui",
   inconnu: "Pas encore d'information aujourd'hui",
 };
+export const CHAMPS: Record<ChampCourse, string> = {
+  nom: "Nom",
+  jour: "Date",
+  heure_depart: "Heure de départ",
+  lieu: "Lieu de départ",
+  distance_m: "Distance",
+  denivele_m: "Dénivelé positif",
+  temps_max_s: "Temps maximal",
+  inscription_debut: "Ouverture des inscriptions",
+  inscription_fin: "Clôture des inscriptions",
+  prix: "Prix",
+  passages: "Ravitaillements et barrières horaires",
+  materiel: "Matériel obligatoire",
+};
+export const RAPPELS: Record<NatureRappel, string> = {
+  inscription: "S'inscrire",
+  transport: "Réserver transport et logement",
+  justificatif: "Préparer le justificatif de santé demandé",
+  materiel: "Réunir le matériel obligatoire",
+};
 export const MOTIFS: Record<Motif, string> = {
   signe_alarme: "signe d'alarme",
   malade: "fièvre ou maladie",
@@ -50,6 +75,18 @@ const ERREURS: Record<string, string> = {
   dossier_absent: "Le dossier de sauvegarde est introuvable.",
   sauvegarde_illisible: "Cette sauvegarde est abîmée. Essaie une date plus ancienne.",
   base_plus_recente: "Ces données viennent d'une version plus récente de Train-it. Mets l'app à jour.",
+  cle_absente: "Ajoute d'abord ta clé Claude dans Moi.",
+  cle_refusee: "Cette clé Claude est refusée. Vérifie-la dans ton compte Claude Console.",
+  credits_epuises: "Ton compte Claude Console n'a plus de crédits.",
+  plafond_atteint: "Le plafond de dépense du mois ne permet pas cet appel. Tu peux remplir la fiche à la main.",
+  reseau: "Pas de réponse du réseau. Réessaie plus tard, ou remplis la fiche à la main.",
+  ia_indisponible: "Le service Claude ne répond pas correctement. Réessaie plus tard, ou remplis la fiche à la main.",
+  reponse_inexploitable: "La lecture n'a rien donné d'exploitable. Réessaie, ou remplis la fiche à la main.",
+  site_illisible: "Ce site ne se lit pas automatiquement. Dépose le règlement en PDF, ou colle le texte de la page.",
+  document_refuse: "Il faut un fichier PDF de 20 Mo au plus.",
+  rien_a_lire: "Donne un lien, un PDF ou un texte.",
+  gpx_illisible: "Ce fichier ne contient pas de trace GPX.",
+  adresse_invalide: "L'adresse doit commencer par https:// ou http://.",
   identifiants_refuses: "Google ne reconnaît pas ces identifiants. Recopie-les depuis ton projet Google.",
   autorisation_refusee: "L'accès n'a pas été donné. Rien n'est connecté.",
   connexion_abandonnee: "Connexion abandonnée.",
@@ -69,6 +106,12 @@ export function texteAlerte(a: Alerte): string {
     case "hausse_de_la_semaine":
       return `Cette semaine dépasse les précédentes de ${Math.round(a.hausse_pct)} %.`;
   }
+}
+
+export function texteAlerteCourse(a: AlerteCourse): string {
+  return a.regle === "courses_trop_proches"
+    ? `À ${a.jours} jours seulement de ${a.autre} : la récupération sera courte.`
+    : `Distance ambitieuse pour le moment. Au rythme de progression prudent, ta plus longue sortie atteindrait environ ${km(a.atteignable_m)} d'ici là.`;
 }
 
 const nombre = (v: number, decimales = 0) =>
@@ -91,6 +134,30 @@ export const dateLongue = (jour: string) =>
   new Date(`${jour}T12:00:00`).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
 export const instant = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+export const date = (jour: string) => `${dateLongue(jour)} ${jour.slice(0, 4)}`;
+export const dollars = (v: number) => `${nombre(v, 2)} $`;
+export const A_COMPLETER = "à compléter";
+
+const passage = (p: Passage) =>
+  [
+    p.km === null ? p.nom : `km ${p.km.toLocaleString("fr-FR")}, ${p.nom}`,
+    p.ravitaillement && "ravitaillement",
+    p.barriere && `barrière ${p.barriere}`,
+  ]
+    .filter(Boolean)
+    .join(", ");
+
+export function valeurCourse(champ: ChampCourse, v: ValeurCourse | undefined): string {
+  if (v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0)) return A_COMPLETER;
+  if (typeof v === "number") {
+    if (champ === "distance_m") return km(v);
+    return champ === "temps_max_s" ? duree(v) : metres(v);
+  }
+  if (typeof v === "string") {
+    return champ === "jour" || champ === "inscription_debut" || champ === "inscription_fin" ? date(v) : v;
+  }
+  return v.map((e) => (typeof e === "string" ? e : passage(e))).join(" ; ");
+}
 
 export const heure = (iso: string) =>
   new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
