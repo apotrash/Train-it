@@ -1,6 +1,7 @@
 export * from "./accueil.ts";
 export * from "./actions.ts";
 export * from "./base.ts";
+export * from "./bilan.ts";
 export { decoder, encoder } from "./courbes.ts";
 export * as lire from "./lectures.ts";
 export * from "./modeles.ts";

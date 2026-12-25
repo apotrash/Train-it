@@ -11,3 +11,4 @@ export * from "./semaine.ts";
 export * from "./temps.ts";
 export * from "./tendances.ts";
 export * from "./types.ts";
+export * from "./vigilance.ts";

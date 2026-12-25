@@ -5,6 +5,7 @@ import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { date, km, ORIGINES_FC, ou } from "../textes.ts";
 import { Bloc, Champ, Choix, Discret, Donnees, Formulaire, Ligne, Page, Selon, ZoneTexte } from "../ui/index.tsx";
+import { Prevention } from "./Prevention.tsx";
 
 const ZONES = [1, 2, 3, 4] as const;
 
@@ -12,6 +13,7 @@ export function Moi({ jour }: { jour: Jour }) {
   const r = useRequete(`profil:${jour}`, () => profil(base, jour));
   return (
     <Page titre="Moi">
+      <Prevention jour={jour} />
       <Selon de={r}>{(d) => <MonProfil {...d} />}</Selon>
     </Page>
   );

@@ -7,6 +7,7 @@ import {
   etatActuel,
   lire,
   pauses,
+  resumeALire,
   seancesBloquees,
 } from "@train-it/donnees";
 import { useEffect } from "react";
@@ -21,10 +22,11 @@ import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
 import type { Aller } from "./Reglages.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
+import { Resume } from "./Resume.tsx";
 import { RetourApresAbsence } from "./RetourApresAbsence.tsx";
 
 async function tableau(jour: Jour) {
-  const [seances, etat, ressenti, courses, sorties, blocages, arrets, arret] = await Promise.all([
+  const [seances, etat, ressenti, courses, sorties, blocages, arrets, arret, resume] = await Promise.all([
     lire.seancesEntre(base, jour, jour),
     etatActuel(base, jour),
     lire.ressentiMatin(base, jour),
@@ -33,6 +35,7 @@ async function tableau(jour: Jour) {
     seancesBloquees(base, moment()),
     pauses(base),
     arretAExpliquer(base, jour),
+    resumeALire(base, jour),
   ]);
   const [ajustements, sansRessenti] = await Promise.all([
     Promise.all(seances.map((s) => ajustementEnCours(base, s.id))),
@@ -49,6 +52,7 @@ async function tableau(jour: Jour) {
     blocages,
     pause: enPause(arrets),
     arret,
+    resume,
     aNoter: sansRessenti.filter((s) => s !== null),
   };
 }
@@ -64,7 +68,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
     if (pret) setTimeout(() => void systeme.pret());
   }, [pret]);
   useEffect(() => {
-    if (seances) void systeme.resumeDuJour(seances.map(resume).join(", ") || "Pas de séance aujourd'hui");
+    if (seances) void systeme.resumeDuJour(seances.map(enBref).join(", ") || "Pas de séance aujourd'hui");
   }, [seances]);
 
   return (
@@ -81,6 +85,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
             {d.blocages.map((b) => (
               <SeanceBloquee key={b.seance.id} b={b} />
             ))}
+            {d.resume && <Resume r={d.resume} jour={jour} aller={aller} />}
             <AVoir jour={jour} aller={aller} />
             <Bloc titre="Ton état">
               <p>{ETATS[d.etat.couleur]}</p>
@@ -132,7 +137,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
   );
 }
 
-const resume = (s: Seance) => (s.etat === "annulee" ? `${s.titre} (repos)` : `${s.titre}, ${duree(s.duree_s)}`);
+const enBref = (s: Seance) => (s.etat === "annulee" ? `${s.titre} (repos)` : `${s.titre}, ${duree(s.duree_s)}`);
 
 function SeanceDuJour({ s, ajustement }: { s: Seance; ajustement: Ajustement | null }) {
   const etat = { prevue: "", faite: "Faite", manquee: "Manquée", annulee: "Annulée, repos" }[s.etat];

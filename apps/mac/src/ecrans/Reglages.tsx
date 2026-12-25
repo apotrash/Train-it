@@ -25,7 +25,7 @@ export const PAGES_REGLAGES = [
 
 export type PageReglages = (typeof PAGES_REGLAGES)[number];
 /** Ouvre une rubrique, et la page voulue dans les réglages. */
-export type Aller = (...ou: ["Courses"] | ["Planning"] | ["Sorties"] | ["Réglages", PageReglages]) => void;
+export type Aller = (...ou: ["Courses"] | ["Planning", Jour?] | ["Sorties"] | ["Réglages", PageReglages]) => void;
 
 export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; premiere?: PageReglages }) {
   const [page, setPage] = useState(premiere);
@@ -91,7 +91,7 @@ function Avis() {
             <p>
               {actifs
                 ? "Activées : deux par jour au plus, entre 8 h et 21 h."
-                : "Désactivées. Elles préviennent quand le travail bloque une séance ou quand elle est allégée."}
+                : "Désactivées. Elles préviennent quand le travail bloque une séance, quand elle est allégée, et le dimanche pour ton résumé."}
             </p>
             <Bouton onClick={() => regler(!actifs)}>
               {actifs ? "Désactiver les notifications" : "Activer les notifications"}

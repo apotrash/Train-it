@@ -18,7 +18,10 @@ import {
   type Seance,
   type Sport,
   type ValeurCourse,
+  type Vigilance,
   versionCourte,
+  ZONES_DOULEUR,
+  type ZoneDouleur,
 } from "@train-it/domaine";
 import type { AjustementPasse, Blocage, Decision, OrigineFc } from "@train-it/donnees";
 
@@ -146,6 +149,19 @@ export function texteAlerte(a: Alerte): string {
       return "Une autre séance dure est à moins de 48 heures.";
     case "hausse_de_la_semaine":
       return `Cette semaine dépasse les précédentes de ${Math.round(a.hausse_pct)} %.`;
+  }
+}
+
+export const texteZone = (zone: string | null) =>
+  zone === null ? "Endroit non précisé" : (ZONES_DOULEUR[zone as ZoneDouleur] ?? zone);
+export function texteVigilance(v: Vigilance): string {
+  switch (v.sujet) {
+    case "douleur":
+      return `douleur notée ${v.jours} jours en deux semaines (${texteZone(v.zone).toLowerCase()}). Si elle dure, consulte un professionnel de santé.`;
+    case "sortie_longue":
+      return `sortie de ${km(v.distance_m)} ${dateLongue(v.jour)}, au-delà des ${km(v.limite_m)} conseillés. Garde la prochaine plus courte.`;
+    case "hausse":
+      return `${v.mesure === "duree" ? "temps de course" : "dénivelé"} en hausse de ${Math.round(v.hausse_pct)} % par rapport aux quatre semaines précédentes.`;
   }
 }
 
@@ -279,6 +295,11 @@ export const avisAllegee = (id: string, s: Seance, motifs: Motif[]): Avis => ({
   cle: `allegee:${id}`,
   titre: s.etat === "annulee" ? `Repos : ${s.titre} annulée` : `Séance allégée : ${s.titre}, ${duree(s.duree_s)}`,
   texte: `Raison : ${motifs.map((m) => MOTIFS[m]).join(", ")}. Tu peux revenir en arrière dans Train-it.`,
+});
+export const avisResume = (semaine: string): Avis => ({
+  cle: `resume:${semaine}`,
+  titre: "Ta semaine est résumée",
+  texte: "Deux minutes pour la relire et préparer la suivante.",
 });
 /** « Côtes, 1 h 00 devient Endurance facile, 40 min ». Les champs absents n'ont pas changé. */
 export function texteChangement({ avant, apres, seance }: AjustementPasse): string {
