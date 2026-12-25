@@ -2,13 +2,18 @@ import { describe, expect, it } from "vitest";
 import {
   ajouterJours,
   autresCreneaux,
+  type Bloc,
   type Cadre,
   type Contexte,
   composer,
+  dureeBlocs,
   estDure,
+  fauteBlocs,
   fenetresLibres,
   instantLocal,
   joursEntre,
+  lireDictee,
+  MODELES,
   type Proposition,
   proposerSemaine,
   raccourcir,
@@ -247,5 +252,56 @@ describe("version courte et autres créneaux", () => {
     ]);
     const total = court.blocs.reduce((t, x) => t + (x.fois ?? 1) * (x.duree_s + (x.recup_s ?? 0)), 0);
     expect(total).toBe(court.duree_s);
+  });
+});
+
+describe("séance composée", () => {
+  const blocs: Bloc[] = [
+    { nom: "echauffement", duree_s: 900, effort: [2, 4] },
+    { nom: "effort", duree_s: 30, effort: [7, 9], fois: 6, recup_s: 60, cible: { sur: "allure", de: 240, a: 270 } },
+    { nom: "retour", duree_s: 1200, effort: [2, 4] },
+  ];
+  const s = { type: "cotes" as const, duree_s: dureeBlocs(blocs), distance_m: null, denivele_m: null, blocs };
+  it("en version courte, garde ses efforts et ses cibles", () => {
+    const c = raccourcir(s, 0.5);
+    expect(c.blocs.map((b) => [b.duree_s, b.fois])).toEqual([
+      [600, undefined],
+      [30, 3],
+      [600, undefined],
+    ]);
+    expect(c.blocs[1]!.cible).toEqual({ sur: "allure", de: 240, a: 270 });
+    expect(c.duree_s).toBe(dureeBlocs(c.blocs));
+  });
+  it("les modèles tiennent debout et durent ce qu'ils annoncent", () => {
+    expect(MODELES.map((m) => fauteBlocs(m.blocs))).toEqual(MODELES.map(() => null));
+    expect(dureeBlocs(MODELES.find((m) => m.type === "cotes")!.blocs)).toBe(3600);
+  });
+  it.each([
+    [{ duree_s: Number.NaN }, "duree_bloc"],
+    [{ fois: 2.5 }, "repetitions"],
+    [{ fois: undefined }, "repetitions"],
+    [{ effort: [8, 6] }, "effort_inverse"],
+    [{ cible: { sur: "allure", de: 300, a: 240 } }, "cible_invalide"],
+    [{ cible: { sur: "fc", de: 20, a: 150 } }, "cible_invalide"],
+  ])("refuse %o", (faux, faute) => {
+    expect(fauteBlocs([{ ...blocs[1]!, ...(faux as Partial<Bloc>) }])).toBe(faute);
+    expect(fauteBlocs([])).toBe("sans_bloc");
+  });
+  it("une phrase comprise devient une séance, une réponse bancale non", () => {
+    const vide = { fois: 1, recup_s: 0, cible: "aucune", cible_de: 0, cible_a: 0 };
+    const facile = { ...vide, nom: "facile", duree_s: 1800, effort_min: 2, effort_max: 4 };
+    const cotes = { ...facile, nom: "effort", duree_s: 30, fois: 6, recup_s: 60 };
+    const d = { comprise: true, titre: "", type: "cotes", blocs: [facile, cotes] };
+    expect(lireDictee(d)).toEqual({
+      titre: "Côtes",
+      type: "cotes",
+      blocs: [
+        { nom: "facile", duree_s: 1800, effort: [2, 4] },
+        { nom: "effort", duree_s: 30, effort: [2, 4], fois: 6, recup_s: 60 },
+      ],
+    });
+    expect(lireDictee({ ...d, comprise: false })).toBeNull();
+    expect(lireDictee({ ...d, type: "natation" })).toBeNull();
+    expect(lireDictee({ ...d, blocs: [{ ...facile, effort_max: 12 }] })).toBeNull();
   });
 });

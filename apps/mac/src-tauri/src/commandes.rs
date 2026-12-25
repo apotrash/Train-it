@@ -273,3 +273,10 @@ pub async fn course_lire(e: E<'_>, course: String, quoi: ia::ALire) -> Res<ia::L
     let _seul = e.ia.lock().await;
     ia::lire(&e.base, &client, &course, &quoi).await
 }
+
+#[tauri::command]
+pub async fn seance_composer(e: E<'_>, phrase: String) -> Res<Value> {
+    let client = ia::client_range(e.coffre.as_ref())?;
+    let _seul = e.ia.lock().await;
+    ia::composer(&e.base, &client, &phrase).await
+}

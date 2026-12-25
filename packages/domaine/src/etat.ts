@@ -86,6 +86,6 @@ export function adapter(s: Seance, etat: EtatDuJour): Changement | null {
   const type = s.type === "renforcement" ? s.type : "endurance";
   return {
     ...(type === s.type ? {} : { type, titre: NOMS_SEANCE[type] }),
-    ...raccourcir({ ...s, type }, repere("duree_orange_facteur")),
+    ...raccourcir({ ...s, type, blocs: [] }, repere("duree_orange_facteur")),
   };
 }

@@ -113,6 +113,7 @@ pub fn lancer() {
             commandes::ia_regler_plafond,
             commandes::course_chercher,
             commandes::course_lire,
+            commandes::seance_composer,
         ])
         .setup(move |app| {
             // --donnees <dossier> : essais sur une base à part, sans toucher à la vraie.

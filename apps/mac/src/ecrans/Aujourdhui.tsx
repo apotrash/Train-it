@@ -13,9 +13,10 @@ import { useEffect } from "react";
 import { moment } from "../systeme/moment.ts";
 import { base, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
-import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES, texteBloc } from "../textes.ts";
+import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES } from "../textes.ts";
 import { Bloc, Bouton, Discret, Liste, Message, Page, Selon } from "../ui/index.tsx";
 import { AVoir } from "./AVoir.tsx";
+import { Contenu } from "./EditeurSeance.tsx";
 import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
 import type { Aller } from "./Reglages.tsx";
@@ -142,7 +143,7 @@ function SeanceDuJour({ s, ajustement }: { s: Seance; ajustement: Ajustement | n
         {s.distance_m !== null && `, ${km(s.distance_m)}`}
         {s.debut_utc && `, à ${heure(s.debut_utc)}`}
       </p>
-      {s.etat === "prevue" && s.blocs.map((b) => <Discret key={b.nom}>{texteBloc(b)}</Discret>)}
+      {s.etat === "prevue" && <Contenu blocs={s.blocs} />}
       {etat && <p>{etat}</p>}
       {ajustement && s.etat !== "faite" && (
         <>

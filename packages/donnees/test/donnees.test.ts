@@ -22,11 +22,14 @@ import {
   enregistrerSeance,
   etapeAccueil,
   finirAccueil,
+  garderModele,
   garderSemaine,
   importerSortie,
   lire,
   marquerManquees,
   mettreEnPause,
+  modeles,
+  modifierSeance,
   noterRessenti,
   nouvelId,
   pauses,
@@ -36,6 +39,7 @@ import {
   regler,
   reprendre,
   retablir,
+  retirerModele,
   type SortieAImporter,
   saison,
   seancesBloquees,
@@ -453,5 +457,27 @@ describe("première ouverture", () => {
   it("ne s'impose pas à une base qui a déjà servi", async () => {
     await seance();
     expect(await etapeAccueil(b)).toBeNull();
+  });
+});
+
+describe("séance composée", () => {
+  it("modifier une séance allégée garde ce choix, même si le ressenti est corrigé", async () => {
+    const id = await seance();
+    const s = (await lire.seance(b, id))!;
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: null }, { douleur: 2 });
+    expect((await lire.seance(b, id))!.type).toBe("endurance");
+    const { id: _id, etat: _etat, origine: _origine, ...champs } = s;
+    await modifierSeance(b, id, { ...champs, titre: "À moi", duree_s: 1800 });
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: null }, { douleur: 0, fatigue: 2 });
+    expect(await lire.seance(b, id)).toMatchObject({ titre: "À moi", duree_s: 1800, origine: "saisie" });
+  });
+  it("un modèle du même nom remplace l'ancien", async () => {
+    const m = { titre: "Mardi", type: "cotes" as const, blocs: [] };
+    await garderModele(b, m);
+    await garderModele(b, { ...m, type: "seuil" });
+    const [garde, ...reste] = await modeles(b);
+    expect([garde?.type, reste.length]).toEqual(["seuil", 0]);
+    await retirerModele(b, garde!.id);
+    expect(await modeles(b)).toEqual([]);
   });
 });

@@ -5,6 +5,7 @@ import {
   type AutreCreneau,
   type Bloc,
   type ChampCourse,
+  type Cible,
   type EtatDuJour,
   type Explication,
   type Motif,
@@ -104,6 +105,12 @@ const ERREURS: Record<string, string> = {
   heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
   zones_incompletes: "Remplis les quatre limites de zone, ou laisse-les toutes vides.",
   zones_desordonnees: "Chaque limite de zone doit dépasser la précédente et rester sous ta FC maximale.",
+  sans_bloc: "Il faut au moins une partie.",
+  duree_bloc: "Chaque partie doit durer au moins une seconde, et la séance au moins une minute.",
+  repetitions: "Une récupération demande au moins deux répétitions, et 100 au plus.",
+  effort_inverse: "L'effort va de 1 à 10, du plus facile au plus dur.",
+  cible_invalide: "Vérifie la cible : FC de 60 à 240 bpm, ou allure de 2:00 à 30:00 par km, la plus rapide d'abord.",
+  seance_incomprise: "Cette phrase ne décrit pas une séance. Précise la durée et le type d'effort.",
   confirmation_absente: "Écris le mot supprimer pour confirmer.",
   phrase_invalide: "Cette phrase ne correspond pas. Vérifie les douze mots et leur ordre.",
   dossier_absent: "Le dossier de sauvegarde est introuvable.",
@@ -214,11 +221,26 @@ const BLOCS: Record<Bloc["nom"], string> = {
   retour: "Retour au calme, facile",
   renforcement: "Squat, fentes, mollets et gainage, avec des charges légères",
 };
+/** À la seconde près : une répétition de 30 s ne s'arrondit pas à la minute. */
+const dureePrecise = (s: number): string => {
+  if (s % 60 === 0) return duree(s);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+};
+export const NATURES_BLOC: Record<Bloc["nom"], string> = {
+  echauffement: "Échauffement",
+  effort: "Effort",
+  facile: "Allure régulière",
+  retour: "Retour au calme",
+  renforcement: "Renforcement",
+};
+export const CIBLES = { aucune: "Effort ressenti seul", fc: "FC, en bpm", allure: "Allure, en min:s par km" };
+const texteCible = ({ sur, de, a }: Cible) =>
+  sur === "fc" ? `, entre ${de} et ${a} bpm` : `, entre ${allure(de)} et ${allure(a)}`;
 export function texteBloc(b: Bloc): string {
-  const effort = `effort ${b.effort[0]} à ${b.effort[1]} sur 10`;
-  if (!b.fois) return `${BLOCS[b.nom]} : ${duree(b.duree_s)}, ${effort}`;
-  const recup = b.recup_s ? `, puis ${Math.round(b.recup_s)} s de récupération` : "";
-  return `${b.fois} fois ${duree(b.duree_s)}, ${effort}${recup}`;
+  const effort = `effort ${b.effort[0]} à ${b.effort[1]} sur 10${b.cible ? texteCible(b.cible) : ""}`;
+  if (!b.fois) return `${BLOCS[b.nom]} : ${dureePrecise(b.duree_s)}, ${effort}`;
+  const recup = b.recup_s ? `, puis ${dureePrecise(b.recup_s)} de récupération` : "";
+  return `${b.fois} fois ${dureePrecise(b.duree_s)}, ${effort}${recup}`;
 }
 
 export function texteExplication(e: Explication): string {

@@ -211,10 +211,29 @@ try {
 
   await cliquer("Planning");
   await cliquer("Ajouter une séance");
-  await remplir({ jour: jour(), type: "cotes", duree: 60 });
+  await voir("Avec ta clé Claude, une phrase suffit");
+  await cliquer("Côtes");
+  while ((await js("return document.querySelector('[name=type]').value")) !== "cotes") await attendre(50);
+  await remplir({ jour: jour() });
+  await cliquer("Ajouter une partie");
+  while ((await js("return document.querySelectorAll('[name^=bloc_nom]').length")) !== 4) await attendre(50);
+  await remplir({ bloc_duree_3: "0:30", bloc_fois_3: 6, bloc_cible_3: "allure", bloc_cible_de_3: "5:00" });
+  await cliquer("Enregistrer");
+  await voir("Vérifie la cible");
+  await remplir({ bloc_cible_a_3: "5:30" });
+  await js("document.querySelector('[name=modele]').click()");
+  await capture("3-createur");
   await cliquer("Enregistrer");
   await voir("Déplacer");
-  etape("séance ajoutée");
+  await js("document.querySelector('.carte-seance details').open = true");
+  await voir("6 fois 30 s, effort 6 à 8 sur 10, entre 5 min 00 par km et 5 min 30 par km, puis 1 min de récupération");
+  await cliquer("Modifier");
+  await voir("Mes modèles");
+  // Retirer la partie ajoutée : la séance retrouve une heure.
+  await js("[...document.querySelectorAll('button')].filter(b=>b.textContent==='Retirer cette partie')[2].click()");
+  await cliquer("Enregistrer");
+  await voir("1 h 00");
+  etape("séance composée depuis un modèle, cible contrôlée, modèle gardé, séance modifiée");
 
   await cliquer("Semaine suivante");
   await cliquer("Proposer la semaine");
@@ -229,7 +248,7 @@ try {
   await voir("Supprimer");
   const colonnes = () =>
     js(
-      "return [...document.querySelectorAll('.semaine > li')].map(c=>[...c.querySelectorAll('article p:first-child')].map(p=>p.textContent).join('+'))",
+      "return [...document.querySelectorAll('.semaine > li')].map(c=>[...c.querySelectorAll('article > p:first-child')].map(p=>p.textContent).join('+'))",
     );
   const avant = await colonnes();
   exiger(avant[6] === "Sortie longue", `La sortie longue doit être dimanche : ${avant}`);
@@ -505,9 +524,9 @@ try {
 
   await cliquer("Planning");
   await cliquer("Ajouter une séance");
-  await remplir({ jour: jour(-9), type: "endurance", duree: 40 });
+  await remplir({ jour: jour(-9) });
   await cliquer("Enregistrer");
-  while (await js("return !!document.querySelector('[name=duree]')")) await attendre(50);
+  while (await js("return !!document.querySelector('[name=bloc_nom_0]')")) await attendre(50);
   await js("window.location.reload()");
   await voir("Étape 1 sur 6");
   await cliquer("Aujourd'hui");

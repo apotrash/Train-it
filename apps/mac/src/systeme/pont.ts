@@ -1,7 +1,7 @@
 /** Seul fichier qui parle à Rust. L'app iPhone aura le sien, avec les mêmes fonctions. */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { Lecture } from "@train-it/domaine";
+import type { Lecture, SeanceDictee } from "@train-it/domaine";
 import type { Base } from "@train-it/donnees";
 
 export const base: Base = {
@@ -105,6 +105,7 @@ export const ia = {
   chercherCourse: (demande: string) =>
     invoke<{ courses: CourseTrouvee[] }>("course_chercher", { demande }).then((r) => r.courses),
   lireCourse: (course: string, quoi: ALire) => invoke<Lecture>("course_lire", { course, quoi }),
+  composerSeance: (phrase: string) => invoke<SeanceDictee>("seance_composer", { phrase }),
 };
 
 export const surModification = (f: () => void) => listen("donnees-modifiees", f);
