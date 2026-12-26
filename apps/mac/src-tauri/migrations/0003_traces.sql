@@ -10,6 +10,8 @@ CREATE TABLE traces (
   nom TEXT NOT NULL,
   origine TEXT NOT NULL CHECK (origine IN ('import', 'dessin')),
   original TEXT NOT NULL REFERENCES originaux(empreinte),
+  -- Fichier reçu, pour le reconnaître même quand ses altitudes ont été recalculées. NULL : parcours dessiné.
+  recu TEXT REFERENCES originaux(empreinte),
   -- Valeurs calculées depuis le fichier. NULL : le fichier n'a pas d'altitude.
   distance_m REAL NOT NULL,
   montee_m REAL,

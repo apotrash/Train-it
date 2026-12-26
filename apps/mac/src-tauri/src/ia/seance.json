@@ -1,0 +1,32 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["comprise", "titre", "type", "blocs"],
+  "properties": {
+    "comprise": { "type": "boolean", "description": "Faux si la phrase ne décrit pas une séance" },
+    "titre": { "type": "string", "description": "Quelques mots en français" },
+    "type": {
+      "type": "string",
+      "enum": ["endurance", "longue", "cotes", "seuil", "marche", "descente", "renforcement"]
+    },
+    "blocs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["nom", "duree_s", "fois", "recup_s", "effort_min", "effort_max", "cible", "cible_de", "cible_a"],
+        "properties": {
+          "nom": { "type": "string", "enum": ["echauffement", "effort", "facile", "retour", "renforcement"] },
+          "duree_s": { "type": "integer", "description": "Durée d'une répétition, en secondes" },
+          "fois": { "type": "integer", "description": "Nombre de répétitions, 1 si le bloc ne se répète pas" },
+          "recup_s": { "type": "integer", "description": "Récupération après chaque répétition, 0 sinon" },
+          "effort_min": { "type": "integer", "description": "De 1 à 10" },
+          "effort_max": { "type": "integer", "description": "De 1 à 10" },
+          "cible": { "type": "string", "enum": ["aucune", "fc", "allure"] },
+          "cible_de": { "type": "integer", "description": "Bpm, ou secondes par km de la plus rapide. 0 sans cible" },
+          "cible_a": { "type": "integer", "description": "Bpm, ou secondes par km de la plus lente. 0 sans cible" }
+        }
+      }
+    }
+  }
+}

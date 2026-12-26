@@ -2,26 +2,33 @@ import { decompte, enPause, type Jour, lundi, type Seance } from "@train-it/doma
 import {
   type Ajustement,
   ajustementEnCours,
+  arretAExpliquer,
   defaireAjustement,
   etatActuel,
   lire,
   pauses,
+  resumeALire,
   seancesBloquees,
 } from "@train-it/donnees";
 import { useEffect } from "react";
 import { moment } from "../systeme/moment.ts";
 import { base, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
-import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES, texteBloc } from "../textes.ts";
+import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES } from "../textes.ts";
 import { Bloc, Bouton, Discret, Liste, Message, Page, Selon } from "../ui/index.tsx";
 import { AVoir } from "./AVoir.tsx";
+import { Contenu } from "./EditeurSeance.tsx";
+import { Nutrition } from "./Nutrition.tsx";
 import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
+import { Propositions } from "./Propositions.tsx";
 import type { Aller } from "./Reglages.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
+import { Resume } from "./Resume.tsx";
+import { RetourApresAbsence } from "./RetourApresAbsence.tsx";
 
 async function tableau(jour: Jour) {
-  const [seances, etat, ressenti, courses, sorties, blocages, arrets] = await Promise.all([
+  const [seances, etat, ressenti, courses, sorties, blocages, arrets, arret, resume] = await Promise.all([
     lire.seancesEntre(base, jour, jour),
     etatActuel(base, jour),
     lire.ressentiMatin(base, jour),
@@ -29,6 +36,8 @@ async function tableau(jour: Jour) {
     lire.sorties(base, 20),
     seancesBloquees(base, moment()),
     pauses(base),
+    arretAExpliquer(base, jour),
+    resumeALire(base, jour),
   ]);
   const [ajustements, sansRessenti] = await Promise.all([
     Promise.all(seances.map((s) => ajustementEnCours(base, s.id))),
@@ -44,6 +53,8 @@ async function tableau(jour: Jour) {
     course: course && { ...course, decompte: decompte(course, depart, jour) },
     blocages,
     pause: enPause(arrets),
+    arret,
+    resume,
     aNoter: sansRessenti.filter((s) => s !== null),
   };
 }
@@ -59,7 +70,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
     if (pret) setTimeout(() => void systeme.pret());
   }, [pret]);
   useEffect(() => {
-    if (seances) void systeme.resumeDuJour(seances.map(resume).join(", ") || "Pas de séance aujourd'hui");
+    if (seances) void systeme.resumeDuJour(seances.map(enBref).join(", ") || "Pas de séance aujourd'hui");
   }, [seances]);
 
   return (
@@ -68,13 +79,16 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
         {(d) => (
           <>
             {d.pause && <EnPause p={d.pause} jour={jour} />}
+            {d.arret && <RetourApresAbsence a={d.arret} jour={jour} aller={aller} />}
             <Bloc titre="Séance du jour">
               {d.seances.length === 0 && <p>Pas de séance prévue aujourd'hui.</p>}
-              <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} ajustement={s.ajustement} />} />
+              <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} jour={jour} ajustement={s.ajustement} />} />
             </Bloc>
             {d.blocages.map((b) => (
               <SeanceBloquee key={b.seance.id} b={b} />
             ))}
+            <Propositions />
+            {d.resume && <Resume r={d.resume} jour={jour} aller={aller} />}
             <AVoir jour={jour} aller={aller} />
             <Bloc titre="Ton état">
               <p>{ETATS[d.etat.couleur]}</p>
@@ -126,9 +140,9 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
   );
 }
 
-const resume = (s: Seance) => (s.etat === "annulee" ? `${s.titre} (repos)` : `${s.titre}, ${duree(s.duree_s)}`);
+const enBref = (s: Seance) => (s.etat === "annulee" ? `${s.titre} (repos)` : `${s.titre}, ${duree(s.duree_s)}`);
 
-function SeanceDuJour({ s, ajustement }: { s: Seance; ajustement: Ajustement | null }) {
+function SeanceDuJour({ s, jour, ajustement }: { s: Seance; jour: Jour; ajustement: Ajustement | null }) {
   const etat = { prevue: "", faite: "Faite", manquee: "Manquée", annulee: "Annulée, repos" }[s.etat];
   return (
     <div className="pile serre">
@@ -137,7 +151,8 @@ function SeanceDuJour({ s, ajustement }: { s: Seance; ajustement: Ajustement | n
         {s.distance_m !== null && `, ${km(s.distance_m)}`}
         {s.debut_utc && `, à ${heure(s.debut_utc)}`}
       </p>
-      {s.etat === "prevue" && s.blocs.map((b) => <Discret key={b.nom}>{texteBloc(b)}</Discret>)}
+      {s.etat === "prevue" && <Contenu blocs={s.blocs} />}
+      {s.etat !== "annulee" && <Nutrition s={s} jour={jour} />}
       {etat && <p>{etat}</p>}
       {ajustement && s.etat !== "faite" && (
         <>

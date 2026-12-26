@@ -3,7 +3,7 @@
 use crate::{
     Etat, agenda, avis,
     base::{self, Operation},
-    donnees,
+    claude, donnees,
     erreur::{Erreur, Res},
     ia, itineraire, originaux, sauvegarde, synchro, systeme,
 };
@@ -217,6 +217,16 @@ pub fn resume_du_jour(e: E, texte: String) {
     }
 }
 
+/// Accorde la barre de titre et les menus à l'écran. Tout autre mot suit le Mac.
+#[tauri::command]
+pub fn apparence(app: AppHandle, choix: &str) {
+    app.set_theme(match choix {
+        "clair" => Some(tauri::Theme::Light),
+        "sombre" => Some(tauri::Theme::Dark),
+        _ => None,
+    });
+}
+
 #[tauri::command(async)]
 pub fn demarrage_auto(app: AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
@@ -311,4 +321,43 @@ pub fn gpx_exporter(e: E, empreinte: String, nom: String) -> Res<String> {
 fn montrer_dans_le_finder(f: &Path) {
     #[cfg(target_os = "macos")]
     let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(f).status();
+}
+
+#[tauri::command]
+pub async fn seance_composer(e: E<'_>, phrase: String) -> Res<Value> {
+    let client = ia::client_range(e.coffre.as_ref())?;
+    let _seul = e.ia.lock().await;
+    ia::composer(&e.base, &client, &phrase).await
+}
+
+#[tauri::command(async)]
+pub fn claude_etat(e: E) -> Res<claude::Etat> {
+    claude::etat(&e.base)
+}
+
+/// Donne l'accès, puis ouvre l'extension dans l'app Claude, qui demande son propre accord.
+#[tauri::command(async)]
+pub fn claude_autoriser(app: AppHandle, e: E) -> Res<()> {
+    claude::regler(&e.base, true)?;
+    let _ = app.emit(MODIFIEES, ());
+    claude::installer(e.base.dossier(), &std::env::current_exe()?)
+}
+
+#[tauri::command(async)]
+pub fn claude_couper(app: AppHandle, e: E) -> Res<()> {
+    claude::regler(&e.base, false)?;
+    let _ = app.emit(MODIFIEES, ());
+    Ok(())
+}
+
+#[tauri::command(async)]
+pub fn claude_depots(e: E) -> Res<Vec<claude::Depot>> {
+    claude::depots(e.base.dossier())
+}
+
+#[tauri::command(async)]
+pub fn claude_retirer(app: AppHandle, e: E, id: String) -> Res<()> {
+    claude::retirer(e.base.dossier(), &id)?;
+    let _ = app.emit(MODIFIEES, ());
+    Ok(())
 }

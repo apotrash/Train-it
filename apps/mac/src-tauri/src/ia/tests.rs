@@ -117,3 +117,18 @@ fn un_document_doit_etre_un_pdf() {
     let e = attendre(lire(&b, &MockHttpClient::new().client(), "x", &quoi)).unwrap_err();
     assert_eq!(e.code(), "document_refuse");
 }
+
+#[test]
+fn une_phrase_devient_une_seance_sans_rien_envoyer_d_autre() {
+    let (_d, b) = base();
+    let api = MockHttpClient::new();
+    let seance = json!({ "comprise": true, "titre": "Côtes courtes", "type": "cotes", "blocs": [] });
+    api.push_json(200, reponse("end_turn", &json!([{ "type": "text", "text": seance.to_string() }])));
+    let lu = attendre(composer(&b, &api.client(), " 6 côtes de 30 secondes ")).unwrap();
+    assert_eq!(lu, seance);
+    let demande = api.requests()[0].json();
+    assert_eq!(demande["messages"].as_array().unwrap().len(), 1);
+    assert!(demande["messages"][0].to_string().contains("6 côtes de 30 secondes"));
+    assert!(demande.get("tools").is_none());
+    assert_eq!(attendre(composer(&b, &api.client(), "  ")).unwrap_err().code(), "demande_refusee");
+}

@@ -103,9 +103,9 @@ export async function enregistrerSeance(b: Base, champs: Partial<NouvelleSeance>
   return (await b.ecrire([{ action: "enregistrer", table: "seances", ...(id ? { id } : {}), champs }]))[0]!;
 }
 
-export const supprimer = (b: Base, table: "seances" | "courses" | "sorties" | "traces", id: string) =>
+export const supprimer = (b: Base, table: "seances" | "courses" | "sorties" | "pesees" | "traces", id: string) =>
   b.ecrire([{ action: "supprimer", table, id }]);
-export const retablir = (b: Base, table: "seances" | "courses" | "sorties" | "traces", id: string) =>
+export const retablir = (b: Base, table: "seances" | "courses" | "sorties" | "pesees" | "traces", id: string) =>
   b.ecrire([{ action: "retablir", table, id }]);
 
 export type NouvelleCourse = Pick<Course, "nom" | "jour" | "role"> & Partial<Omit<Course, "id">>;
@@ -192,7 +192,7 @@ export function attacherTrace(
   });
 }
 
-type SaisieRessenti = Partial<Omit<Ressenti, "jour" | "moment" | "sortie_id">>;
+export type SaisieRessenti = Partial<Omit<Ressenti, "jour" | "moment" | "sortie_id">>;
 
 /** Enregistre le ressenti puis applique tout de suite les règles à la prochaine séance. */
 export async function noterRessenti(

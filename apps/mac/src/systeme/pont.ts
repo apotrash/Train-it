@@ -1,8 +1,8 @@
 /** Seul fichier qui parle à Rust. L'app iPhone aura le sien, avec les mêmes fonctions. */
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
-import type { Etape, Lecture, PointTrace } from "@train-it/domaine";
-import type { Base } from "@train-it/donnees";
+import type { Etape, Lecture, PointTrace, SeanceDictee } from "@train-it/domaine";
+import type { Base, Depot } from "@train-it/donnees";
 
 export const base: Base = {
   lire: (sql, parametres = []) => invoke("base_lire", { sql, parametres }),
@@ -65,6 +65,8 @@ export const avis = {
     invoke<boolean>("avis_envoyer", { ...a, vu }),
 };
 
+export type Apparence = "mac" | "clair" | "sombre";
+
 export const systeme = {
   connexions: () => invoke<Connexion[]>("connexions"),
   synchroniser: () => invoke<void>("synchroniser"),
@@ -76,6 +78,7 @@ export const systeme = {
   reglerDemarrageAuto: (actif: boolean) => invoke<void>("regler_demarrage_auto", { actif }),
   /** Montre la fenêtre et rend le temps d'ouverture en millisecondes. */
   pret: () => invoke<number>("pret"),
+  apparence: (choix: Apparence) => invoke<void>("apparence", { choix }),
   resumeDuJour: (texte: string) => invoke<void>("resume_du_jour", { texte }),
 };
 
@@ -102,6 +105,17 @@ export const ia = {
   chercherCourse: (demande: string) =>
     invoke<{ courses: CourseTrouvee[] }>("course_chercher", { demande }).then((r) => r.courses),
   lireCourse: (course: string, quoi: ALire) => invoke<Lecture>("course_lire", { course, quoi }),
+  composerSeance: (phrase: string) => invoke<SeanceDictee>("seance_composer", { phrase }),
+};
+
+/** L'app Claude de ce Mac, avec le compte de la personne. Elle ne passe jamais par la clé API. */
+export const claude = {
+  etat: () => invoke<{ autorise: boolean; dernier_acces: string | null }>("claude_etat"),
+  /** Donne l'accès, puis ouvre l'extension dans l'app Claude. */
+  autoriser: () => invoke<void>("claude_autoriser"),
+  couper: () => invoke<void>("claude_couper"),
+  depots: () => invoke<Depot[]>("claude_depots"),
+  retirer: (id: string) => invoke<void>("claude_retirer", { id }),
 };
 
 export type Zone = { nom: string; octets: number; recue_le: string };

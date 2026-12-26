@@ -5,6 +5,7 @@ import {
   type AutreCreneau,
   type Bloc,
   type ChampCourse,
+  type Cible,
   type EtatDuJour,
   type Explication,
   type Motif,
@@ -17,7 +18,10 @@ import {
   type Seance,
   type Sport,
   type ValeurCourse,
+  type Vigilance,
   versionCourte,
+  ZONES_DOULEUR,
+  type ZoneDouleur,
 } from "@train-it/domaine";
 import type { AjustementPasse, Blocage, Decision, OrigineFc } from "@train-it/donnees";
 
@@ -93,6 +97,7 @@ export const ORIGINES_FC: Record<OrigineFc, string> = {
   montre: "Estimée par ma montre",
   formule: "Estimée par une formule",
 };
+export const APPARENCES = { mac: "Comme le Mac", clair: "Clair", sombre: "Sombre" };
 export const PAUSES: Record<RaisonPause, string> = {
   maladie: "Maladie",
   blessure: "Blessure",
@@ -103,6 +108,13 @@ const ERREURS: Record<string, string> = {
   heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
   zones_incompletes: "Remplis les quatre limites de zone, ou laisse-les toutes vides.",
   zones_desordonnees: "Chaque limite de zone doit dépasser la précédente et rester sous ta FC maximale.",
+  poids_invalide: "Le poids doit être entre 30 et 250 kg.",
+  sans_bloc: "Il faut au moins une partie.",
+  duree_bloc: "Chaque partie doit durer au moins une seconde, et la séance au moins une minute.",
+  repetitions: "Une récupération demande au moins deux répétitions, et 100 au plus.",
+  effort_inverse: "L'effort va de 1 à 10, du plus facile au plus dur.",
+  cible_invalide: "Vérifie la cible : FC de 60 à 240 bpm, ou allure de 2:00 à 30:00 par km, la plus rapide d'abord.",
+  seance_incomprise: "Cette phrase ne décrit pas une séance. Précise la durée et le type d'effort.",
   confirmation_absente: "Écris le mot supprimer pour confirmer.",
   phrase_invalide: "Cette phrase ne correspond pas. Vérifie les douze mots et leur ordre.",
   dossier_absent: "Le dossier de sauvegarde est introuvable.",
@@ -133,6 +145,9 @@ const ERREURS: Record<string, string> = {
   telechargement_abandonne: "Téléchargement abandonné.",
   telechargement_abime: "Le fichier reçu est incomplet ou différent de celui attendu. Rien n'a été installé.",
   doublon: "Cet élément existe déjà.",
+  claude_absent: "L'app Claude ne s'est pas ouverte. Installe-la depuis claude.com, puis recommence.",
+  proposition_perimee: "Le planning a changé depuis cette proposition. Elle ne peut plus s'appliquer.",
+  proposition_bloquee: "Un garde-fou bloque cette séance. Demande autre chose à Claude, ou compose-la dans Planning.",
   trousseau: "Le trousseau du Mac a refusé l'accès.",
 };
 export const SERVICES: Record<string, string> = { google_agenda: "Google Agenda" };
@@ -153,7 +168,7 @@ export const ZONES_FRANCE: Record<string, string> = {
   W5_N45: "Bretagne, Normandie, Vendée",
   W5_N40: "Pays basque, Landes",
 };
-export const texteZone = (nom: string) => ZONES_FRANCE[nom] ?? `Zone ${nom}`;
+export const texteCarte = (nom: string) => ZONES_FRANCE[nom] ?? `Zone ${nom}`;
 export const ALTITUDES = {
   fichier: "Altitudes du fichier reçu",
   ign: "Altitudes de l'IGN",
@@ -171,6 +186,19 @@ export function texteAlerte(a: Alerte): string {
       return "Une autre séance dure est à moins de 48 heures.";
     case "hausse_de_la_semaine":
       return `Cette semaine dépasse les précédentes de ${Math.round(a.hausse_pct)} %.`;
+  }
+}
+
+export const texteZone = (zone: string | null) =>
+  zone === null ? "Endroit non précisé" : (ZONES_DOULEUR[zone as ZoneDouleur] ?? zone);
+export function texteVigilance(v: Vigilance): string {
+  switch (v.sujet) {
+    case "douleur":
+      return `douleur notée ${v.jours} jours en deux semaines (${texteZone(v.zone).toLowerCase()}). Si elle dure, consulte un professionnel de santé.`;
+    case "sortie_longue":
+      return `sortie de ${km(v.distance_m)} ${dateLongue(v.jour)}, au-delà des ${km(v.limite_m)} conseillés. Garde la prochaine plus courte.`;
+    case "hausse":
+      return `${v.mesure === "duree" ? "temps de course" : "dénivelé"} en hausse de ${Math.round(v.hausse_pct)} % par rapport aux quatre semaines précédentes.`;
   }
 }
 
@@ -195,6 +223,8 @@ const nombre = (v: number, decimales = 0) =>
 export const ABSENT = "Pas de mesure";
 export const km = (m: number) => `${nombre(m / 1000, 1)} km`;
 export const metres = (m: number) => `${nombre(m)} m`;
+export const kilos = (kg: number) => `${nombre(kg, 1)} kg`;
+export const litres = (ml: number) => `${nombre(ml / 1000, 1)} L`;
 export function duree(s: number): string {
   const min = Math.round(s / 60);
   return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
@@ -247,11 +277,26 @@ const BLOCS: Record<Bloc["nom"], string> = {
   retour: "Retour au calme, facile",
   renforcement: "Squat, fentes, mollets et gainage, avec des charges légères",
 };
+/** À la seconde près : une répétition de 30 s ne s'arrondit pas à la minute. */
+const dureePrecise = (s: number): string => {
+  if (s % 60 === 0) return duree(s);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${s % 60} s`;
+};
+export const NATURES_BLOC: Record<Bloc["nom"], string> = {
+  echauffement: "Échauffement",
+  effort: "Effort",
+  facile: "Allure régulière",
+  retour: "Retour au calme",
+  renforcement: "Renforcement",
+};
+export const CIBLES = { aucune: "Effort ressenti seul", fc: "FC, en bpm", allure: "Allure, en min:s par km" };
+const texteCible = ({ sur, de, a }: Cible) =>
+  sur === "fc" ? `, entre ${de} et ${a} bpm` : `, entre ${allure(de)} et ${allure(a)}`;
 export function texteBloc(b: Bloc): string {
-  const effort = `effort ${b.effort[0]} à ${b.effort[1]} sur 10`;
-  if (!b.fois) return `${BLOCS[b.nom]} : ${duree(b.duree_s)}, ${effort}`;
-  const recup = b.recup_s ? `, puis ${Math.round(b.recup_s)} s de récupération` : "";
-  return `${b.fois} fois ${duree(b.duree_s)}, ${effort}${recup}`;
+  const effort = `effort ${b.effort[0]} à ${b.effort[1]} sur 10${b.cible ? texteCible(b.cible) : ""}`;
+  if (!b.fois) return `${BLOCS[b.nom]} : ${dureePrecise(b.duree_s)}, ${effort}`;
+  const recup = b.recup_s ? `, puis ${dureePrecise(b.recup_s)} de récupération` : "";
+  return `${b.fois} fois ${dureePrecise(b.duree_s)}, ${effort}${recup}`;
 }
 
 export function texteExplication(e: Explication): string {
@@ -290,6 +335,11 @@ export const avisAllegee = (id: string, s: Seance, motifs: Motif[]): Avis => ({
   cle: `allegee:${id}`,
   titre: s.etat === "annulee" ? `Repos : ${s.titre} annulée` : `Séance allégée : ${s.titre}, ${duree(s.duree_s)}`,
   texte: `Raison : ${motifs.map((m) => MOTIFS[m]).join(", ")}. Tu peux revenir en arrière dans Train-it.`,
+});
+export const avisResume = (semaine: string): Avis => ({
+  cle: `resume:${semaine}`,
+  titre: "Ta semaine est résumée",
+  texte: "Deux minutes pour la relire et préparer la suivante.",
 });
 /** « Côtes, 1 h 00 devient Endurance facile, 40 min ». Les champs absents n'ont pas changé. */
 export function texteChangement({ avant, apres, seance }: AjustementPasse): string {

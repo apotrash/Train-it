@@ -1,22 +1,18 @@
 import {
   type Alerte,
   ajouterJours,
-  composer,
   enPause,
   type Jour,
   lundi,
   type Proposition,
   type Seance,
-  type TypeSeance,
   versionCourte,
 } from "@train-it/domaine";
 import {
-  alertesSeance,
   type Blocage,
   cadre,
   choisirCreneau,
   deplacer,
-  enregistrerSeance,
   garderSemaine,
   lire,
   niveau,
@@ -30,23 +26,11 @@ import { type ReactNode, useState } from "react";
 import { fuseauActuel, jourActuel, moment } from "../systeme/moment.ts";
 import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
-import {
-  dateLongue,
-  duree,
-  heure,
-  JOURS,
-  km,
-  REFUS,
-  TYPES_SEANCE,
-  texteAlerte,
-  texteCreneau,
-  texteExplication,
-} from "../textes.ts";
+import { dateLongue, duree, heure, JOURS, km, REFUS, texteAlerte, texteCreneau, texteExplication } from "../textes.ts";
 import {
   Bloc,
   Bouton,
   Champ,
-  Choix,
   Deplacable,
   Discret,
   Formulaire,
@@ -55,11 +39,14 @@ import {
   Message,
   Onglets,
   Page,
+  Repli,
   Selon,
   Semaine,
 } from "../ui/index.tsx";
 import { Ajustements } from "./Ajustements.tsx";
 import { Disponibilites, enMinutes } from "./Disponibilites.tsx";
+import { Contenu, EditeurSeance } from "./EditeurSeance.tsx";
+import { Nutrition } from "./Nutrition.tsx";
 import { EnPause, MettreEnPause } from "./Pause.tsx";
 import { Saison } from "./Saison.tsx";
 
@@ -101,6 +88,7 @@ function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
   const [reglage, setReglage] = useState(false);
   const [arret, setArret] = useState(false);
   const [edition, setEdition] = useState<Seance | null>(null);
+  const [retouche, setRetouche] = useState<Seance | null>(null);
   const [supprimee, setSupprimee] = useState<Seance | null>(null);
   const [proposition, setProposition] = useState<Proposition | null>(null);
   const [alertes, setAlertes] = useState<Alerte[]>([]);
@@ -162,10 +150,13 @@ function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
         />
       )}
       {ajout && (
-        <NouvelleSeance
+        <EditeurSeance
           jour={jour >= semaine && jour <= ajouterJours(semaine, 6) ? jour : semaine}
           fermer={() => setAjout(false)}
         />
+      )}
+      {retouche && (
+        <EditeurSeance key={retouche.id} jour={retouche.jour} seance={retouche} fermer={() => setRetouche(null)} />
       )}
       {edition && <Deplacement key={edition.id} s={edition} jour={jour} fermer={() => setEdition(null)} />}
       {supprimee && (
@@ -224,7 +215,18 @@ function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
                               {s.distance_m !== null && `, ${km(s.distance_m)}`}
                             </p>
                             {ETATS_SEANCE[s.etat] && <Discret>{ETATS_SEANCE[s.etat]}</Discret>}
-                            {s.etat === "prevue" && <Bouton onClick={() => setEdition(s)}>Déplacer</Bouton>}
+                            {s.blocs.length > 0 && (
+                              <Repli titre="Contenu">
+                                <Contenu blocs={s.blocs} />
+                              </Repli>
+                            )}
+                            {s.etat === "prevue" && (
+                              <>
+                                <Nutrition s={s} jour={jour} />
+                                <Bouton onClick={() => setRetouche(s)}>Modifier</Bouton>
+                                <Bouton onClick={() => setEdition(s)}>Déplacer</Bouton>
+                              </>
+                            )}
                             {s.etat !== "faite" && (
                               <Bouton
                                 onClick={async () => {
@@ -324,46 +326,6 @@ function Deplacement({ s, jour, fermer }: { s: Seance; jour: Jour; fermer: () =>
             type="time"
             valeur={s.debut_utc && new Date(s.debut_utc).toLocaleTimeString("sv-SE").slice(0, 5)}
           />
-        </Ligne>
-        {alertes.map((a) => (
-          <Message key={a.regle}>{texteAlerte(a)}</Message>
-        ))}
-      </Formulaire>
-    </Bloc>
-  );
-}
-
-function NouvelleSeance({ jour, fermer }: { jour: Jour; fermer: () => void }) {
-  const [alertes, setAlertes] = useState<Alerte[]>([]);
-  const envoyer = async (f: FormData) => {
-    const type = f.get("type") as TypeSeance;
-    const distance = Number(f.get("distance"));
-    const duree_s = Number(f.get("duree")) * 60;
-    const s = {
-      jour: String(f.get("jour")),
-      debut_utc: null,
-      type,
-      titre: String(f.get("titre")).trim() || TYPES_SEANCE[type],
-      duree_s,
-      distance_m: distance > 0 ? distance * 1000 : null,
-      denivele_m: null,
-      blocs: composer(type, duree_s),
-    };
-    const a = await alertesSeance(base, { ...s, id: "", etat: "prevue", origine: "saisie" });
-    setAlertes(a);
-    if (a.some((x) => x.bloque)) return;
-    await enregistrerSeance(base, s);
-    fermer();
-  };
-  return (
-    <Bloc titre="Nouvelle séance">
-      <Formulaire envoyer={envoyer} action="Enregistrer" annuler={fermer}>
-        <Ligne>
-          <Champ nom="jour" libelle="Jour" type="date" valeur={jour} requis />
-          <Choix nom="type" libelle="Type" options={TYPES_SEANCE} />
-          <Champ nom="titre" libelle="Titre (facultatif)" />
-          <Champ nom="duree" libelle="Durée en minutes" type="number" min={1} max={1440} requis />
-          <Champ nom="distance" libelle="Distance en km (facultatif)" type="number" min={0} step="any" />
         </Ligne>
         {alertes.map((a) => (
           <Message key={a.regle}>{texteAlerte(a)}</Message>

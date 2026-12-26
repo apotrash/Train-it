@@ -6,33 +6,50 @@ import {
   ajuster,
   alertesSeance,
   allegementsDuJour,
+  allerAEtape,
   annulerPause,
+  arretAExpliquer,
   CADRE_NEUTRE,
   choisirCreneau,
+  declarerArret,
   decoder,
   defaireAjustement,
   deplacer,
+  ecarterArret,
   encoder,
   enregistrerCourse,
   enregistrerProfil,
   enregistrerSeance,
+  etapeAccueil,
+  finirAccueil,
+  garderModele,
   garderSemaine,
   importerSortie,
   lire,
   marquerManquees,
   mettreEnPause,
+  modeles,
+  modifierSeance,
+  noterGlucides,
+  noterPoids,
   noterRessenti,
   nouvelId,
   pauses,
+  poidsActuel,
   preparerSemaine,
   profil,
   recalculerAnciennes,
   regler,
+  reperesNutrition,
   reprendre,
+  resumeALire,
+  resumeLu,
   retablir,
+  retirerModele,
   type SortieAImporter,
   saison,
   seancesBloquees,
+  semaineAResumer,
   supprimer,
 } from "../src/index.ts";
 import { baseMemoire } from "./base-memoire.ts";
@@ -293,6 +310,22 @@ describe("semaine", () => {
     expect(p).toMatchObject({ possible: true });
     expect(p?.possible && p.explications).toContainEqual({ sujet: "reprise", rang: 1, total: 3, jours: 14 });
   });
+  it("demande la raison d'un arrêt que personne n'a déclaré, une seule fois", async () => {
+    await seance({ jour: LUNDI, etat: "manquee" });
+    const retour = ajouterJours(LUNDI, 9);
+    const a = (await arretAExpliquer(b, retour))!;
+    expect(a).toEqual({ debut: LUNDI, jours: 9, manquees: 1 });
+    await ecarterArret(b, a);
+    expect(await arretAExpliquer(b, retour)).toBeNull();
+
+    await seance({ jour: ajouterJours(LUNDI, -7), etat: "manquee" });
+    const plusTot = (await arretAExpliquer(b, retour))!;
+    await declarerArret(b, plusTot, retour, "maladie");
+    expect(await arretAExpliquer(b, retour)).toBeNull();
+    expect(await pauses(b)).toEqual([
+      { debut: ajouterJours(LUNDI, -7), reprise: retour, raison: "maladie", retirees: [] },
+    ]);
+  });
   it("refuse un déplacement qui rapproche deux séances dures, et garde l'heure locale", async () => {
     await garder();
     const cotes = (await semaine()).find((s) => s.type === "cotes")!;
@@ -416,5 +449,84 @@ describe("saison et changements", () => {
     await defaireAjustement(b, liste[0]!);
     expect((await ajustementsPasses(b, JOUR))[0]!.decision).toBe("refusee");
     expect((await lire.seance(b, id))!.titre).toBe("Côtes");
+  });
+});
+
+describe("première ouverture", () => {
+  it("se reprend à la même étape, puis ne revient plus", async () => {
+    expect(await etapeAccueil(b)).toBe(0);
+    await allerAEtape(b, 3);
+    await seance();
+    expect(await etapeAccueil(b)).toBe(3);
+    await finirAccueil(b);
+    expect(await etapeAccueil(b)).toBeNull();
+  });
+  it("ne s'impose pas à une base qui a déjà servi", async () => {
+    await seance();
+    expect(await etapeAccueil(b)).toBeNull();
+  });
+});
+
+describe("séance composée", () => {
+  it("modifier une séance allégée garde ce choix, même si le ressenti est corrigé", async () => {
+    const id = await seance();
+    const s = (await lire.seance(b, id))!;
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: null }, { douleur: 2 });
+    expect((await lire.seance(b, id))!.type).toBe("endurance");
+    const { id: _id, etat: _etat, origine: _origine, ...champs } = s;
+    await modifierSeance(b, id, { ...champs, titre: "À moi", duree_s: 1800 });
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: null }, { douleur: 0, fatigue: 2 });
+    expect(await lire.seance(b, id)).toMatchObject({ titre: "À moi", duree_s: 1800, origine: "saisie" });
+  });
+  it("un modèle du même nom remplace l'ancien", async () => {
+    const m = { titre: "Mardi", type: "cotes" as const, blocs: [] };
+    await garderModele(b, m);
+    await garderModele(b, { ...m, type: "seuil" });
+    const [garde, ...reste] = await modeles(b);
+    expect([garde?.type, reste.length]).toEqual(["seuil", 0]);
+    await retirerModele(b, garde!.id);
+    expect(await modeles(b)).toEqual([]);
+  });
+});
+
+describe("résumé du dimanche", () => {
+  const LUNDI = "2030-03-04";
+  const jour = (n: number) => ajouterJours(LUNDI, n);
+  it("se montre le dimanche et le lundi, jusqu'à ce qu'il soit lu", async () => {
+    expect([5, 6, 7, 8].map((n) => semaineAResumer(jour(n)))).toEqual([null, LUNDI, LUNDI, null]);
+    expect(await resumeALire(b, jour(6))).toBeNull();
+    await seance({ jour: jour(1), etat: "manquee" });
+    await seance({ jour: jour(3), etat: "faite" });
+    await seance({ jour: jour(6) });
+    await seance({ jour: jour(8) });
+    const dimanche = (await resumeALire(b, jour(6)))!;
+    expect(dimanche).toMatchObject({ semaine: LUNDI, faites: 1, comptees: 2, attention: null });
+    expect([dimanche.restantes.length, dimanche.suite.length]).toEqual([1, 1]);
+    expect((await resumeALire(b, jour(7)))!.semaine).toBe(LUNDI);
+    await resumeLu(b, LUNDI);
+    expect(await resumeALire(b, jour(7))).toBeNull();
+  });
+});
+
+describe("nutrition", () => {
+  const m = (jour: string) => ({ jour, maintenant: Date.parse(`${jour}T08:00:00Z`), fuseau: "Europe/Paris" });
+  it("garde une pesée saisie par jour, et oublie une pesée trop ancienne", async () => {
+    await expect(noterPoids(b, m(JOUR), 7)).rejects.toMatchObject({ code: "poids_invalide" });
+    await noterPoids(b, m(JOUR), 80);
+    await noterPoids(b, m(JOUR), 70);
+    expect(await poidsActuel(b, JOUR)).toEqual({ kg: 70, jour: JOUR, moyenne: false });
+    expect(await poidsActuel(b, ajouterJours(JOUR, 91))).toBeNull();
+    await noterPoids(b, m(ajouterJours(JOUR, 1)), 71);
+    await noterPoids(b, m(ajouterJours(JOUR, 2)), 72);
+    expect(await poidsActuel(b, ajouterJours(JOUR, 2))).toMatchObject({ kg: 71, moyenne: true });
+  });
+  it("retient les glucides d'une sortie avec la digestion notée", async () => {
+    const { id } = await importerSortie(b, { ...sortie(), duree_s: 7200 }, null);
+    await noterGlucides(b, id, 60);
+    expect((await reperesNutrition(b, JOUR)).palier.reussis).toBe(0);
+    await noterRessenti(b, JOUR, { jour: JOUR, sortie_id: id }, { digestion: 1 });
+    expect((await reperesNutrition(b, JOUR)).palier).toMatchObject({ g_h: 30, reussis: 1 });
+    await noterGlucides(b, id, null);
+    expect((await reperesNutrition(b, JOUR)).palier.reussis).toBe(0);
   });
 });

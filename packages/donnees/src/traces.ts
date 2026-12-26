@@ -30,7 +30,7 @@ export async function ligneDe(b: Base, original: string): Promise<Trace> {
   return t;
 }
 
-type Champs = Partial<Omit<Parcours, "id">>;
+type Champs = Partial<Omit<Parcours, "id"> & { recu: string }>;
 const ecrire = async (b: Base, champs: Champs, id?: string) =>
   (
     await b.ecrire([
@@ -48,12 +48,16 @@ export async function importerTrace(
   const t = lireGpx(new TextDecoder().decode(octets));
   if (!t) throw { code: "gpx_illisible" };
   const { empreinte } = await b.rangerOriginal(fichier, octets);
-  const connue = (await traces(b)).find((p) => p.original === empreinte);
+  const [connue] = await b.lire<{ id: string }>(
+    "SELECT id FROM traces WHERE supprime_le IS NULL AND ? IN (recu, original)",
+    [empreinte],
+  );
   if (connue) return { id: connue.id, nouvelle: false };
   const id = await ecrire(b, {
     nom: t.nom ?? fichier.replace(/\.gpx$/i, ""),
     origine: "import",
     original: empreinte,
+    recu: empreinte,
     altitudes: t.denivele_m === null ? null : "fichier",
     ...mesures(t),
   });

@@ -110,7 +110,7 @@ impl Base {
             for f in std::fs::read_dir(&self.dossier)? {
                 let f = f?;
                 let nom = f.file_name().to_string_lossy().into_owned();
-                if ["originaux", "avant-evolution", crate::itineraire::DOSSIER].contains(&nom.as_str()) {
+                if ["originaux", "avant-evolution", "claude", crate::itineraire::DOSSIER].contains(&nom.as_str()) {
                     std::fs::remove_dir_all(f.path())?;
                 } else if nom == "memoire.csv" || nom.contains(".db") {
                     std::fs::remove_file(f.path())?;
@@ -129,6 +129,29 @@ impl Base {
 
     pub fn regler_local(&self, cle: &str, valeur: &str) -> Res<()> {
         self.avec(|c| regler_local(&c.ecriture, cle, valeur))
+    }
+}
+
+/// Lecture depuis un autre programme que l'app. Rien n'est créé, mis à jour ni écrit.
+pub struct Lecteur(Connection);
+
+impl Lecteur {
+    pub fn ouvrir(dossier: &Path) -> Res<Self> {
+        let db = Connection::open_with_flags(dossier.join("train-it.db"), OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+        db.execute_batch("PRAGMA busy_timeout = 5000;")?;
+        match evolutions::version(&db)?.cmp(&evolutions::EVOLUTIONS.len()) {
+            std::cmp::Ordering::Equal => Ok(Self(db)),
+            std::cmp::Ordering::Greater => Err(Erreur::BasePlusRecente),
+            std::cmp::Ordering::Less => Err(Erreur::BaseIndisponible("mise à jour en attente".into())),
+        }
+    }
+
+    pub fn lire(&self, sql: &str, parametres: &[Value]) -> Res<Vec<Map<String, Value>>> {
+        lire(&self.0, sql, parametres)
+    }
+
+    pub fn reglage_local(&self, cle: &str) -> Res<Option<String>> {
+        reglage_local(&self.0, cle)
     }
 }
 

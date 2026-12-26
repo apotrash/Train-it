@@ -1,5 +1,5 @@
 import { chargeSeance, type Jour, type Sortie } from "@train-it/domaine";
-import { enregistrerSortie, lire } from "@train-it/donnees";
+import { enregistrerSortie, glucidesDe, lire } from "@train-it/donnees";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Garde } from "../systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "../systeme/importer.ts";
@@ -7,6 +7,7 @@ import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { allure, dateLongue, duree, km, metres, ou, SPORTS } from "../textes.ts";
 import { Bloc, Bouton, Discret, Donnees, Lien, Ligne, Liste, Message, Page, Selon } from "../ui/index.tsx";
+import { BilanImport } from "./BilanImport.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
 
 const Trace = lazy(() => import("./Trace.tsx"));
@@ -42,7 +43,7 @@ function Toutes({ ouvrir, resultats, noter }: Omit<Props, "ouverte" | "aujourdhu
       }
     >
       <input ref={champ} type="file" accept=".fit" multiple hidden onChange={importer} />
-      <Bilan resultats={resultats} />
+      <BilanImport resultats={resultats} quoi="sortie" />
       <Bloc>
         <Selon de={r} vide={<p>Aucune sortie. Dépose un fichier FIT dans la fenêtre pour commencer.</p>}>
           {(sorties) => (
@@ -65,26 +66,14 @@ function Toutes({ ouvrir, resultats, noter }: Omit<Props, "ouverte" | "aujourdhu
   );
 }
 
-function Bilan({ resultats }: { resultats: Resultat[] }) {
-  if (resultats.length === 0) return null;
-  const nouvelles = resultats.filter((r) => "nouvelle" in r && r.nouvelle).length;
-  const connues = resultats.filter((r) => "nouvelle" in r && !r.nouvelle).length;
-  return (
-    <div role="status">
-      {nouvelles > 0 && <p>{nouvelles === 1 ? "1 sortie importée." : `${nouvelles} sorties importées.`}</p>}
-      {connues > 0 && <p>{connues === 1 ? "1 sortie était déjà là." : `${connues} sorties étaient déjà là.`}</p>}
-      {resultats.map((r) => "erreur" in r && <Message key={r.nom}>{`${r.nom} : ${r.erreur}`}</Message>)}
-    </div>
-  );
-}
-
 async function detail(id: string) {
-  const [s, i, r] = await Promise.all([
+  const [s, i, r, glucides] = await Promise.all([
     lire.sortie(base, id),
     lire.indicateurs(base, id),
     lire.ressentiSortie(base, id),
+    glucidesDe(base, id),
   ]);
-  return s && { s, i, r };
+  return s && { s, i, r, glucides };
 }
 
 function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; retour: () => void }) {
@@ -136,11 +125,12 @@ function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; reto
             </Garde>
             <Bloc titre="Ressenti">
               <FormulaireRessenti
-                key={JSON.stringify(d.r)}
+                key={JSON.stringify([d.r, d.glucides])}
                 aujourdhui={aujourdhui}
                 jour={d.s.jour}
                 sortie={id}
                 actuel={d.r}
+                glucides={d.glucides}
               />
             </Bloc>
             <Ligne>

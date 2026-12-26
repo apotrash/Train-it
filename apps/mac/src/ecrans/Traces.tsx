@@ -3,10 +3,12 @@ import type { Parcours } from "@train-it/domaine";
 import { importerTrace, retablir, supprimer, traces } from "@train-it/donnees";
 import { lazy, Suspense, useState } from "react";
 import { Garde } from "../systeme/Garde.tsx";
+import type { Resultat } from "../systeme/importer.ts";
 import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { km, metres } from "../textes.ts";
 import { Bloc, Bouton, Discret, Fichier, Lien, Ligne, Liste, Message, Selon } from "../ui/index.tsx";
+import { BilanImport } from "./BilanImport.tsx";
 
 const DetailTrace = lazy(() => import("./DetailTrace.tsx"));
 const Traceur = lazy(() => import("./Traceur.tsx"));
@@ -15,7 +17,7 @@ const ORIGINES = { import: "Fichier importé", dessin: "Dessinée dans Train-it"
 
 type Vue = { ecran: "liste" } | { ecran: "detail"; id: string } | { ecran: "traceur"; parcours: Parcours | null };
 
-export function Traces() {
+export function Traces({ deposees }: { deposees: readonly Resultat[] }) {
   const r = useRequete("traces", () => traces(base));
   const [vue, setVue] = useState<Vue>({ ecran: "liste" });
   const [supprimee, setSupprimee] = useState<Parcours | null>(null);
@@ -78,6 +80,7 @@ export function Traces() {
           Importer un GPX
         </Fichier>
       </Ligne>
+      <BilanImport resultats={deposees} quoi="trace" />
       {supprimee && (
         <Ligne>
           <p>{supprimee.nom} supprimée.</p>

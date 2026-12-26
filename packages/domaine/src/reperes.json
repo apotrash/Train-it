@@ -85,6 +85,20 @@
     "lu_le": "2026-12-25",
     "solidite": "prudence"
   },
+  "douleur_fenetre_j": {
+    "valeur": 14,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Période où une douleur qui revient est signalée."
+  },
+  "douleur_repetee_j": {
+    "valeur": 3,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Jours avec douleur au même endroit avant de conseiller un avis médical."
+  },
   "duree_orange_facteur": {
     "valeur": 0.67,
     "source": null,
@@ -96,6 +110,41 @@
     "source": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10171681/",
     "lu_le": "2026-12-25",
     "solidite": "moyenne"
+  },
+  "nutrition_longue_min": {
+    "valeur": 75,
+    "source": "https://www.mdpi.com/2072-6643/18/24/4300",
+    "lu_le": "2026-12-25",
+    "solidite": "moyenne",
+    "note": "La revue place les glucides pendant l'effort entre 1 h et 2 h 30. Une sortie d'une heure environ s'en passe."
+  },
+  "nutrition_tres_longue_h": {
+    "valeur": 2.5,
+    "source": "https://www.mdpi.com/2072-6643/18/24/4300",
+    "lu_le": "2026-12-25",
+    "solidite": "moyenne",
+    "note": "Au-delà, les besoins pendant l'effort augmentent."
+  },
+  "poids_valable_j": {
+    "valeur": 90,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Une pesée plus ancienne ne sert plus aux calculs."
+  },
+  "ventre_sorties_par_palier": {
+    "valeur": 3,
+    "source": "https://d-nb.info/1361888229/34",
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "S'habituer réduit les troubles ; le nombre de sorties est déduit, pas testé tel quel."
+  },
+  "ventre_trouble": {
+    "valeur": 4,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Troubles digestifs sur 10 à partir desquels le palier redescend."
   },
   "poids_fenetre_j": {
     "valeur": 7,

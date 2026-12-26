@@ -9,6 +9,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, w
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { setTimeout as attendre } from "node:timers/promises";
 import { fabriquerFit } from "../packages/fit/test/fabriquer.ts";
 
@@ -155,6 +156,21 @@ async function remplir(valeurs) {
     if (!fait) throw new Error(`Champ absent : ${nom}`);
   }
 }
+/** Parle au programme comme le fait l'app Claude : une question par ligne, une réponse par ligne. */
+async function demanderAClaude(outil, args) {
+  const p = spawn(APP, ["--claude", "--donnees", donnees], { stdio: ["pipe", "pipe", "ignore"] });
+  const lignes = createInterface({ input: p.stdout })[Symbol.asyncIterator]();
+  const ecrire = (o) => p.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...o })}\n`);
+  const lireLigne = async () => JSON.parse((await lignes.next()).value).result;
+  const client = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "parcours", version: "1" } };
+  ecrire({ id: 1, method: "initialize", params: client });
+  await lireLigne();
+  ecrire({ method: "notifications/initialized" });
+  ecrire({ id: 2, method: "tools/call", params: { name: outil, arguments: args } });
+  const r = await lireLigne();
+  p.stdin.end();
+  return r;
+}
 async function capture(nom) {
   writeFileSync(join(CAPTURES, `${nom}.png`), Buffer.from(await wd("GET", `/session/${session}/screenshot`), "base64"));
 }
@@ -196,9 +212,27 @@ try {
     }
   }
   await ouvrir();
-  await voir("Pas de séance prévue aujourd'hui.");
+  await voir("Étape 1 sur 6");
+  await voir("Sauvegarde chiffrée");
   await capture("1-premiere-ouverture");
-  etape("première ouverture, base vide");
+  for (const titre of ["Connecter tes services", "Ton rythme et ton niveau", "Ton état aujourd'hui"]) {
+    await cliquer("Étape suivante");
+    await voir(titre);
+  }
+  // Fermer en route ne fait pas recommencer.
+  await fermer();
+  await ouvrir();
+  await voir("Étape 4 sur 6");
+  await cliquer("Étape suivante");
+  await voir("Aucune course pour le moment.");
+  await cliquer("Étape suivante");
+  await voir("Il manque tes disponibilités");
+  await cliquer("Terminer et ouvrir le planning");
+  await voir("Aucune séance cette semaine.");
+  await cliquer("Aujourd'hui");
+  await voir("Pas de séance prévue aujourd'hui.");
+  exiger(!(await js("return document.body.innerText.includes('Première ouverture')")), "L'accueil doit disparaître.");
+  etape("première ouverture : étapes passées, reprises après fermeture, terminées");
 
   await cliquer("Courses");
   await cliquer("Ajouter une course");
@@ -223,10 +257,29 @@ try {
 
   await cliquer("Planning");
   await cliquer("Ajouter une séance");
-  await remplir({ jour: jour(), type: "cotes", duree: 60 });
+  await voir("Avec ta clé Claude, une phrase suffit");
+  await cliquer("Côtes");
+  while ((await js("return document.querySelector('[name=type]').value")) !== "cotes") await attendre(50);
+  await remplir({ jour: jour() });
+  await cliquer("Ajouter une partie");
+  while ((await js("return document.querySelectorAll('[name^=bloc_nom]').length")) !== 4) await attendre(50);
+  await remplir({ bloc_duree_3: "0:30", bloc_fois_3: 6, bloc_cible_3: "allure", bloc_cible_de_3: "5:00" });
+  await cliquer("Enregistrer");
+  await voir("Vérifie la cible");
+  await remplir({ bloc_cible_a_3: "5:30" });
+  await js("document.querySelector('[name=modele]').click()");
+  await capture("3-createur");
   await cliquer("Enregistrer");
   await voir("Déplacer");
-  etape("séance ajoutée");
+  await js("document.querySelector('.carte-seance details').open = true");
+  await voir("6 fois 30 s, effort 6 à 8 sur 10, entre 5 min 00 par km et 5 min 30 par km, puis 1 min de récupération");
+  await cliquer("Modifier");
+  await voir("Mes modèles");
+  // Retirer la partie ajoutée : la séance retrouve une heure.
+  await js("[...document.querySelectorAll('button')].filter(b=>b.textContent==='Retirer cette partie')[2].click()");
+  await cliquer("Enregistrer");
+  await voir("1 h 00");
+  etape("séance composée depuis un modèle, cible contrôlée, modèle gardé, séance modifiée");
 
   await cliquer("Semaine suivante");
   await cliquer("Proposer la semaine");
@@ -241,7 +294,7 @@ try {
   await voir("Supprimer");
   const colonnes = () =>
     js(
-      "return [...document.querySelectorAll('.semaine > li')].map(c=>[...c.querySelectorAll('article p:first-child')].map(p=>p.textContent).join('+'))",
+      "return [...document.querySelectorAll('.semaine > li')].map(c=>[...c.querySelectorAll('article > p:first-child')].map(p=>p.textContent).join('+'))",
     );
   const avant = await colonnes();
   exiger(avant[6] === "Sortie longue", `La sortie longue doit être dimanche : ${avant}`);
@@ -386,6 +439,17 @@ try {
   await voir("Dernière sauvegarde");
   await cliquer("Essayer une restauration");
   await voir("Dernier essai de restauration réussi");
+  await cliquer("Affichage");
+  const fond = () => js("return getComputedStyle(document.body).backgroundColor");
+  await cliquer("Clair");
+  const clair = await fond();
+  await cliquer("Sombre");
+  for (let i = 0; (await fond()) === clair; i++) {
+    exiger(i < 100, "Le mode sombre doit changer le fond.");
+    await attendre(50);
+  }
+  await capture("6-sombre");
+  await cliquer("Comme le Mac");
   await cliquer("Notifications");
   await cliquer("Activer les notifications");
   await voir("Activées : deux par jour au plus");
@@ -524,6 +588,11 @@ try {
   ign.muet = false;
   await cliquer("Annuler");
   await cliquer("Toutes les traces");
+  await cliquer("Aujourd'hui");
+  await deposer("importee.gpx", new TextEncoder().encode(importee));
+  await voir("1 trace était déjà là.");
+  await deposer("vide.gpx", new TextEncoder().encode("<gpx></gpx>"));
+  await voir("vide.gpx : Ce fichier ne contient pas de trace GPX.");
   await voir("Dessinée dans Train-it");
   await cliquer("Réglages");
   await cliquer("Cartes");
@@ -550,6 +619,71 @@ try {
   await js("document.querySelector('.liste .lien').click()");
   await voir("Voir la fiche");
   etape("recherche sans accents ni majuscules, lexique, ouverture du résultat");
+
+  // Avance l'horloge de l'écran jusqu'à dimanche. La réouverture qui suit la remet à l'heure.
+  await js(
+    `const D=Date, ecart=((7-new D().getDay())%7)*864e5;
+     window.Date=class extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+ecart)} static now(){return D.now()+ecart}};
+     window.dispatchEvent(new Event("focus"))`,
+  );
+  await cliquer("Aujourd'hui");
+  await voir("Ta semaine du");
+  await voir("Rien de particulier à surveiller.");
+  await capture("4-resume");
+  await cliquer("C'est lu");
+  while (await js("return document.body.innerText.includes('Ta semaine du')")) await attendre(50);
+  await cliquer("Moi");
+  await voir("Mollet : 1 jour, jusqu'à 2 sur 10.");
+  await capture("6-prevention");
+  await remplir({ poids: 70 });
+  await cliquer("Noter mon poids");
+  await voir("70,0 kg, pesée du");
+  await cliquer("Planning");
+  await cliquer("Semaine suivante");
+  await voir("Manger et boire");
+  await js("for (const d of document.querySelectorAll('.carte-seance details')) d.open = true");
+  await voir("Pendant : eau selon ta soif.");
+  await voir("Calculé pour 70 kg");
+  await capture("3-nutrition");
+  etape("poids noté, consignes de nutrition calculées pour chaque séance");
+  etape("résumé du dimanche lu une fois, douleur suivie par zone");
+
+  await cliquer("Réglages");
+  await cliquer("Connexions");
+  await voir("Pose tes questions à Claude");
+  const refus = await demanderAClaude("planning", {});
+  exiger(refus.isError && refus.content[0].text.includes("coupé"), "Sans accord, Claude ne lit rien.");
+  await cliquer("Autoriser et installer dans Claude");
+  await voir("Termine l'installation dans l'app Claude.");
+  exiger(readdirSync(join(donnees, "claude")).includes("Train-it.mcpb"), "L'extension doit être fabriquée.");
+  const planning = JSON.parse((await demanderAClaude("planning", {})).content[0].text);
+  exiger(planning.seances.length > 0, "Claude doit voir les séances prévues.");
+  await demanderAClaude("proposer_changement", {
+    action: "ajouter",
+    jour: jour(40),
+    raison: "Ces essais sont fictifs.",
+    contenu: {
+      type: "endurance",
+      titre: "Séance de Claude",
+      blocs: [{ nom: "facile", duree_s: 1500, effort_min: 2, effort_max: 4 }],
+    },
+  });
+  await cliquer("Aujourd'hui");
+  await voir("Raison donnée par Claude : Ces essais sont fictifs.");
+  await capture("11-proposition");
+  await cliquer("Ajouter au planning");
+  while (await js("return document.body.innerText.includes('Claude propose')")) await attendre(50);
+  const apres = JSON.parse((await demanderAClaude("planning", { du: jour(40), au: jour(40) })).content[0].text);
+  exiger(apres.seances[0]?.titre === "Séance de Claude", "La séance acceptée doit être dans le planning.");
+  exiger(apres.propositions_en_attente.length === 0, "La proposition est réglée.");
+  await cliquer("Réglages");
+  await cliquer("Connexions");
+  await voir("Dernière lecture par Claude");
+  await capture("8-claude");
+  await cliquer("Couper l'accès de Claude");
+  await voir("Pose tes questions à Claude");
+  exiger((await demanderAClaude("courses", {})).isError, "L'accès coupé l'est tout de suite.");
+  etape("Claude lit le planning, sa proposition attend l'accord, l'accès se coupe");
 
   await fermer();
   await ouvrir();
@@ -599,8 +733,25 @@ try {
   exiger(!readdirSync(donnees).includes("originaux"), "Les fichiers reçus doivent être effacés.");
   exiger(readdirSync(join(cloud, "Train-it")).length === 0, "Les sauvegardes doivent être effacées.");
   await cliquer("Repartir de zéro");
-  await voir("Pas de séance prévue aujourd'hui.");
+  await voir("Étape 1 sur 6");
   etape("export complet, puis tout effacé après confirmation");
+
+  await cliquer("Planning");
+  await cliquer("Ajouter une séance");
+  await remplir({ jour: jour(-9) });
+  await cliquer("Enregistrer");
+  while (await js("return !!document.querySelector('[name=bloc_nom_0]')")) await attendre(50);
+  await js("window.location.reload()");
+  await voir("Étape 1 sur 6");
+  await cliquer("Aujourd'hui");
+  await voir("Content de te revoir");
+  await capture("10-retour");
+  await cliquer("Reprendre en douceur");
+  await voir("Proposer la semaine");
+  await cliquer("Aujourd'hui");
+  await voir("Pas de séance prévue aujourd'hui.");
+  exiger(!(await js("return document.body.innerText.includes('Content de te revoir')")), "La question est réglée.");
+  etape("retour après une absence : raison demandée, reprise progressive");
   await fermer();
 } catch (e) {
   console.error(`ÉCHEC ${e.message}`);

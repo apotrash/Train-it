@@ -1,6 +1,7 @@
-import { importerSortie } from "@train-it/donnees";
+import { importerSortie, importerTrace } from "@train-it/donnees";
+import { texteErreur } from "../textes.ts";
 import type { Demande, Reponse } from "./lecteur-fit.ts";
-import { base } from "./pont.ts";
+import { base, codeErreur } from "./pont.ts";
 
 export type Resultat = { nom: string } & ({ id: string; nouvelle: boolean } | { erreur: string });
 
@@ -30,6 +31,23 @@ export async function importerFichiers(fichiers: readonly File[]): Promise<Resul
     } catch (e) {
       console.error(e);
       resultats.push({ nom: f.name, erreur: "Ce fichier n'a pas pu être enregistré." });
+    }
+  }
+  return resultats;
+}
+
+export const estGpx = (f: File) => /\.gpx$/i.test(f.name);
+
+/** Un GPX est un parcours à garder, pas une sortie faite. */
+export async function importerTraces(fichiers: readonly File[]): Promise<Resultat[]> {
+  const resultats: Resultat[] = [];
+  for (const f of fichiers) {
+    try {
+      const octets = new Uint8Array(await f.arrayBuffer());
+      resultats.push({ nom: f.name, ...(await importerTrace(base, f.name, octets)) });
+    } catch (e) {
+      console.error(e);
+      resultats.push({ nom: f.name, erreur: texteErreur(codeErreur(e)) });
     }
   }
   return resultats;

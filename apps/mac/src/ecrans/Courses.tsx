@@ -22,6 +22,7 @@ import {
 import { lazy, type ReactNode, Suspense, useState } from "react";
 import { lirePdf, lireSite, rangerGpx } from "../systeme/courses.ts";
 import { Garde } from "../systeme/Garde.tsx";
+import type { Resultat } from "../systeme/importer.ts";
 import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { CHAMPS, date, instant, PHASES, RAPPELS, texteAlerteCourse, valeurCourse } from "../textes.ts";
@@ -51,14 +52,15 @@ type Edition = { ajout: true } | { course: Course | null; brouillon?: Brouillon 
 
 const ONGLETS = ["Mes courses", "Traces"] as const;
 
-export function Courses({ jour }: { jour: Jour }) {
-  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>("Mes courses");
+/** `deposees` : ce que des GPX déposés dans la fenêtre ont donné. */
+export function Courses({ jour, deposees = [] }: { jour: Jour; deposees?: readonly Resultat[] }) {
+  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>(deposees.length > 0 ? "Traces" : "Mes courses");
   const onglets = <Onglets noms={ONGLETS} actuel={onglet} choisir={setOnglet} />;
   if (onglet === "Mes courses") return <MesCourses jour={jour} onglets={onglets} />;
   return (
     <Page titre="Courses">
       {onglets}
-      <Traces />
+      <Traces deposees={deposees} />
     </Page>
   );
 }

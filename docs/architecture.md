@@ -20,6 +20,12 @@
 - **La semaine se propose, la personne garde.** `semaine.ts` choisit les séances, puis essaie toutes les dispositions possibles. Rien n'est enregistré avant l'accord. Une séance `saisie` ou déplacée n'est plus jamais remplacée ; seule une séance `calcul` l'est.
 - **Priorité quand le temps manque** : la longue, une facile, la dure, puis le reste. Le renforcement part en premier. Une séance manquée n'est jamais rattrapée.
 - **Une pause vide le plan, une reprise repart plus bas.** Les séances retirées ne reviennent pas : `reprise.ts` donne une à trois semaines réduites et sans séance dure, selon la durée et la raison. Ces paliers sont des choix de prudence.
+- **Une séance est une suite de parties.** Sa durée est leur somme. En version courte, `raccourcir` retire des répétitions sans toucher aux efforts ni aux cibles. Allégée par l'état du jour, elle devient une séance facile.
+- **Ce que la personne modifie gagne.** `modifierSeance` clôt l'allègement en cours, sinon corriger un ressenti ramènerait l'ancienne séance.
+- **Le résumé du dimanche montre un seul point à surveiller**, choisi dans l'ordre de `vigilances` : une douleur qui revient passe avant la charge. Ces signes ne changent pas le plan.
+- **La nutrition donne des repères, jamais un régime.** `nutrition.ts` ne propose ni déficit, ni effort à jeun, ni complément. Sans poids, il rend des grammes par kilo. Le palier de glucides vient des essais notés avec leur digestion.
+- **Un arrêt non déclaré se demande.** Des séances manquées sans sortie depuis plus de trois jours : l'app demande la raison, qui change la reprise, au lieu de la supposer.
+- **La première ouverture n'a pas d'écran à elle.** `Accueil.tsx` enchaîne les pages de tous les jours et retient l'étape en cours.
 - **Le niveau se déclare une fois**, puis les sorties réelles le remplacent. Sans sortie ni déclaration de moins de 30 jours, l'app demande au lieu de supposer.
 - **Profil, montre et course sont des données**, pas du code.
 
@@ -44,6 +50,13 @@
 - **Ce qui sort du Mac** : les points du parcours pour les altitudes, et les mots d'une recherche de lieu, vers l'IGN. L'écran le dit.
 - **La difficulté est un plafond**, sur l'échelle des sentiers de T1 à T6. T4 par défaut.
 - Changer de moteur ou de Java : adresses et empreintes dans `Sources::officielles`, puis `cargo test -- --ignored`, qui installe le vrai moteur et trace une île.
+
+## Le compte Claude de la personne
+
+- L'app Claude lance ce même programme avec `--claude` (`claude/serveur.rs`, protocole MCP, sans fenêtre ni réseau). L'extension `.mcpb`, fabriquée sur le Mac, ne contient qu'un lanceur : mettre Train-it à jour suffit.
+- **Claude lit, il n'écrit jamais dans la base.** Un ressenti ou une proposition est un fichier posé dans `claude/depots`. L'app enregistre le ressenti avec les mêmes règles qu'une saisie ; une proposition attend l'accord de la personne et passe par les mêmes garde-fous qu'une séance composée.
+- L'accord se vérifie à chaque question : le couper dans Réglages agit tout de suite.
+- Ajouter un outil : `claude/outils.json` pour ce que Claude en sait, `repondre` pour la réponse. Une trace, une position ou une clé n'en sort jamais.
 
 ## Brancher un service
 

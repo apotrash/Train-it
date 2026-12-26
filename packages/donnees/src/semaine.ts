@@ -184,10 +184,20 @@ export async function choisirCreneau(b: Base, s: Seance, choix: AutreCreneau): P
   ]);
 }
 
-/**
- * Déplace une séance prévue. Un garde-fou qui bloque la laisse en place et rend la raison.
- * Sans heure donnée, l'heure locale est gardée, même si l'heure change entre les deux jours.
- */
+/** Sans heure donnée, l'heure locale est gardée, même si l'heure change entre les deux jours. */
+export function debutDeplace(
+  s: Pick<Seance, "jour" | "debut_utc">,
+  jour: Jour,
+  fuseau: string,
+  minutes: number | null = null,
+): string | null {
+  if (minutes !== null) return new Date(instantLocal(jour, minutes, fuseau)).toISOString();
+  if (s.debut_utc === null) return null;
+  const heure = Math.round((Date.parse(s.debut_utc) - instantLocal(s.jour, 0, fuseau)) / 60_000);
+  return new Date(instantLocal(jour, heure, fuseau)).toISOString();
+}
+
+/** Déplace une séance prévue. Un garde-fou qui bloque la laisse en place et rend la raison. */
 export async function deplacer(
   b: Base,
   s: Seance,
@@ -195,12 +205,7 @@ export async function deplacer(
   fuseau: string,
   minutes: number | null = null,
 ): Promise<Alerte[]> {
-  let debut_utc: string | null = null;
-  if (minutes !== null) debut_utc = new Date(instantLocal(jour, minutes, fuseau)).toISOString();
-  else if (s.debut_utc !== null) {
-    const heure = Math.round((Date.parse(s.debut_utc) - instantLocal(s.jour, 0, fuseau)) / 60_000);
-    debut_utc = new Date(instantLocal(jour, heure, fuseau)).toISOString();
-  }
+  const debut_utc = debutDeplace(s, jour, fuseau, minutes);
   const alertes = await alertesSeance(b, { ...s, jour, debut_utc });
   if (alertes.some((a) => a.bloque)) return alertes;
   await b.ecrire([

@@ -40,9 +40,10 @@ it("garde une fois le même fichier, sous le nom écrit dedans", async () => {
   expect(await traces(b)).toHaveLength(1);
 });
 
-it("un fichier sans altitude le dit, puis reçoit celles de l'IGN", async () => {
+it("un fichier sans altitude le dit, puis reçoit celles de l'IGN et reste reconnu", async () => {
   const b = baseMemoire();
-  await importerTrace(b, "sans-nom.gpx", octets("", [p(48), p(48.01)]));
+  const f = octets("", [p(48), p(48.01)]);
+  const { id } = await importerTrace(b, "sans-nom.gpx", f);
   let [t] = await traces(b);
   expect([t!.nom, t!.altitudes, t!.montee_m]).toEqual(["sans-nom", null, null]);
   await expect(recalculerAltitudes(b, t!, async (l) => l.map(() => null))).rejects.toEqual({
@@ -52,6 +53,7 @@ it("un fichier sans altitude le dit, puis reçoit celles de l'IGN", async () => 
   [t] = await traces(b);
   expect(t!.altitudes).toBe("ign");
   expect(Math.abs(t!.montee_m! - 100)).toBeLessThan(3);
+  expect(await importerTrace(b, "sans-nom.gpx", f)).toEqual({ id, nouvelle: false });
 });
 
 it("un dessin se modifie sans doublon, et sans altitude IGN il ne promet aucun dénivelé", async () => {

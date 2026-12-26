@@ -59,6 +59,8 @@ pub enum Erreur {
     CheminIntrouvable(String),
     #[error("moteur de tracé : {0}")]
     MoteurEnPanne(String),
+    #[error("l'app Claude ne s'est pas ouverte")]
+    ClaudeAbsent,
     #[error("base : {0}")]
     Sql(rusqlite::Error),
     #[error("fichier : {0}")]
@@ -98,6 +100,7 @@ impl Erreur {
             Self::TelechargementAbime(_) => "telechargement_abime",
             Self::CheminIntrouvable(_) => "chemin_introuvable",
             Self::MoteurEnPanne(_) => "moteur_en_panne",
+            Self::ClaudeAbsent => "claude_absent",
             Self::Sql(_) => "sql",
             Self::Fichier(_) => "fichier",
         }

@@ -1,7 +1,7 @@
 /** Moteur de tracé et cartes gardées sur ce Mac. */
 import { useItineraires } from "../systeme/itineraires.ts";
 import { itineraires } from "../systeme/pont.ts";
-import { instant, megaoctets, texteZone, ZONES_FRANCE } from "../textes.ts";
+import { instant, megaoctets, texteCarte, ZONES_FRANCE } from "../textes.ts";
 import { Bloc, Bouton, Discret, Ligne, Liste, Message, Progression } from "../ui/index.tsx";
 
 export const SOURCES =
@@ -14,7 +14,7 @@ export function Telechargement({ suivi, zones }: { suivi: Suivi; zones: readonly
   const { etat, telecharger } = suivi;
   if (!etat) return null;
   if (etat.en_cours) return <EnCours en_cours={etat.en_cours} />;
-  const quoi = [!etat.moteur && "le moteur de tracé", ...zones.map((z) => `la carte « ${texteZone(z)} »`)];
+  const quoi = [!etat.moteur && "le moteur de tracé", ...zones.map((z) => `la carte « ${texteCarte(z)} »`)];
   return (
     <>
       <Message>Pour suivre les chemins, il manque {quoi.filter(Boolean).join(" et ")}.</Message>
@@ -33,7 +33,7 @@ export function Telechargement({ suivi, zones }: { suivi: Suivi; zones: readonly
 }
 
 function EnCours({ en_cours: e }: { en_cours: NonNullable<NonNullable<Suivi["etat"]>["en_cours"]> }) {
-  const quoi = e.zone === null ? "Moteur de tracé" : texteZone(e.zone);
+  const quoi = e.zone === null ? "Moteur de tracé" : texteCarte(e.zone);
   const combien = `${megaoctets(e.recus)}${e.total === null ? "" : ` sur ${megaoctets(e.total)}`}`;
   return (
     <Ligne>
@@ -63,7 +63,7 @@ export function Cartes() {
           rendu={(z) => (
             <Ligne>
               <p>
-                {texteZone(z.nom)}, {megaoctets(z.octets)}, reçue le {instant(z.recue_le)}
+                {texteCarte(z.nom)}, {megaoctets(z.octets)}, reçue le {instant(z.recue_le)}
               </p>
               <Bouton onClick={() => telecharger([z.nom])}>Mettre à jour</Bouton>
               <Bouton onClick={() => supprimer(z.nom)}>Supprimer</Bouton>
@@ -78,7 +78,7 @@ export function Cartes() {
             elements={absentes.map((id) => ({ id }))}
             rendu={({ id }) => (
               <Ligne>
-                <p>{texteZone(id)}</p>
+                <p>{texteCarte(id)}</p>
                 <Bouton onClick={() => telecharger([id])}>Télécharger</Bouton>
               </Ligne>
             )}
