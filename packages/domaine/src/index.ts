@@ -2,6 +2,7 @@ export * from "./blocs.ts";
 export * from "./catalogue.ts";
 export * from "./courses.ts";
 export * from "./creneaux.ts";
+export * from "./demarrage.ts";
 export * from "./dessin.ts";
 export * from "./etat.ts";
 export * from "./gpx.ts";

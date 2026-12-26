@@ -4,6 +4,7 @@ export * from "./base.ts";
 export * from "./bilan.ts";
 export * from "./claude.ts";
 export { decoder, encoder } from "./courbes.ts";
+export * from "./demarrage.ts";
 export * as lire from "./lectures.ts";
 export * from "./modeles.ts";
 export * from "./nutrition.ts";

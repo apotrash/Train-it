@@ -4,7 +4,10 @@ import {
   autresCreneaux,
   type Bloc,
   type Cadre,
+  type CarteDepart,
   type Contexte,
+  type ContexteDepart,
+  carteDepart,
   composer,
   dureeBlocs,
   estDure,
@@ -41,7 +44,8 @@ const contexte = (o: Partial<Contexte> = {}): Contexte => ({
   cadre,
   niveau: { jour: "2030-01-05", plus_longue_m: 15_000, habituelle_m: 10_000, habituelle_s: 3900 },
   etat: "vert",
-  depart: LUNDI,
+  // Une semaine plus tôt : la semaine de calage a ses propres essais.
+  depart: ajouterJours(LUNDI, -7),
   courses: [],
   sorties: [],
   gardees: [],
@@ -107,16 +111,17 @@ describe("semaine proposée", () => {
     expect(p.seances.at(-1)!.distance_m).toBe(16_000);
     for (const s of p.seances) expect(s.blocs.length).toBeGreaterThan(0);
   });
-  it("allonge la sortie longue par paliers sous 10 %, puis allège la quatrième semaine", () => {
+  it("après le calage, allonge la sortie longue par paliers sous 10 %, puis allège la quatrième semaine", () => {
     const sorties = [course("2030-01-05", 15)];
     const longues = [0, 1, 2, 3].map((k) => {
       const debut = ajouterJours(LUNDI, 7 * k);
-      const p = semaine({ semaine: debut, aujourdhui: debut, maintenant: instantLocal(debut, 0, FUSEAU), sorties });
+      const maintenant = instantLocal(debut, 0, FUSEAU);
+      const p = semaine({ semaine: debut, aujourdhui: debut, maintenant, depart: LUNDI, sorties });
       const longue = p.seances.find((s) => s.type === "longue")!;
       sorties.push(course(longue.jour, longue.distance_m! / 1000));
       return longue.distance_m! / 1000;
     });
-    expect(longues).toEqual([16, 17.5, 19, 14.5]);
+    expect(longues).toEqual([15, 16, 17.5, 13]);
   });
   it("ne chevauche jamais un créneau occupé et respecte la durée en semaine", () => {
     const occupes = [0, 1, 2, 3, 4].map((i) => occupe(ajouterJours(LUNDI, i), 540, 1110));
@@ -337,5 +342,81 @@ describe("nombre de sorties", () => {
     expect(nombre({ ...o, sorties: passe(3, 3, 3) })).toBe(4);
     expect(nombre({ ...o, sorties: passe(4, 3, 3, 3) })).toBe(4);
     expect(nombre({ ...o, sorties: passe(2, 2, 5, 5, 5) })).toBe(5);
+  });
+});
+
+describe("premières semaines", () => {
+  const zero = { jour: LUNDI, plus_longue_m: 0, habituelle_m: 0, habituelle_s: 0, sorties_semaine: 0 };
+  const plusTard = (n: number) => {
+    const s = ajouterJours(LUNDI, 7 * n);
+    return { semaine: s, aujourdhui: s, maintenant: instantLocal(s, 0, FUSEAU), depart: LUNDI };
+  };
+  it("la semaine de calage n'a rien de dur ni de plus long que la plus longue sortie récente", () => {
+    const p = semaine({ depart: LUNDI });
+    const courses = p.seances.filter((s) => s.type !== "renforcement");
+    expect(courses.map((s) => s.type).sort()).toEqual(["endurance", "endurance", "longue"]);
+    expect(Math.max(...courses.map((s) => s.distance_m!))).toBe(15_000);
+    expect(p.explications).toContainEqual({ sujet: "calage" });
+    expect(semaine({ ...plusTard(1) }).seances.map((s) => s.type)).toContain("cotes");
+  });
+  it("sans avoir couru : deux semaines de marche et course, puis le niveau est redemandé", () => {
+    for (const n of [0, 1]) {
+      const p = semaine({ ...plusTard(n), niveau: zero });
+      const courses = p.seances.filter((s) => s.type !== "renforcement");
+      expect(courses).toHaveLength(3);
+      for (const s of courses) {
+        expect([s.type, s.duree_s, s.distance_m]).toEqual(["endurance", 1800, null]);
+        expect(dureeBlocs(s.blocs)).toBe(1800);
+        expect(fauteBlocs(s.blocs)).toBeNull();
+      }
+    }
+    expect(proposerSemaine(contexte({ ...plusTard(2), niveau: zero }))).toEqual({ possible: false, raison: "niveau" });
+  });
+  it("sans avoir couru, rien de dur pendant huit semaines, même avec assez de sorties", () => {
+    const sorties = [7, 9, 12, 14, 16, 19].map((j) => course(ajouterJours(LUNDI, j), 4));
+    const p = semaine({ ...plusTard(4), niveau: zero, sorties });
+    expect(p.seances.some((s) => estDure(s.type) && s.type !== "longue")).toBe(false);
+    expect(p.explications).toContainEqual({ sujet: "sans_dure" });
+  });
+  it("un avis médical attendu passe avant tout le reste", () => {
+    expect(proposerSemaine(contexte({ avis_attendu: true }))).toEqual({ possible: false, raison: "avis_medical" });
+  });
+});
+
+describe("pour bien démarrer", () => {
+  const J = (n: number) => ajouterJours(LUNDI, n);
+  const prevue = (n: number, type: Seance["type"] = "endurance") => ({ jour: J(n), type, etat: "prevue" as const });
+  const carte = (n: number, o: Partial<ContexteDepart> = {}): CarteDepart | null =>
+    carteDepart({
+      jour: J(n),
+      depart: LUNDI,
+      seances: [prevue(1), prevue(6, "longue")],
+      sorties: [],
+      ressentis: [],
+      agenda_absent: true,
+      suivi: { ecartees: [], reportees: {} },
+      ...o,
+    });
+  it("suit la semaine, une carte à la fois", () => {
+    expect(carte(0)).toBe("premiere_seance");
+    expect(carte(1)).toBe("noter_seance");
+    expect(carte(2, { sorties: [J(1)] })).toBe("ressenti_sortie");
+    const apres = { jour: J(1), moment: "apres" as const };
+    expect(carte(2, { sorties: [J(1)], ressentis: [apres] })).toBe("etat_du_matin");
+    const matin = { jour: J(2), moment: "matin" as const };
+    expect(carte(2, { sorties: [J(1)], ressentis: [apres, matin] })).toBe("agenda");
+    expect(carte(2, { sorties: [J(1)], ressentis: [apres, matin], agenda_absent: false })).toBeNull();
+    expect(carte(5)).toBe("sortie_longue");
+    expect(carte(6)).toBe("semaine_suivante");
+  });
+  it("s'arrête quand la deuxième semaine est gardée, et avant le départ du plan", () => {
+    expect(carte(6, { seances: [prevue(6, "longue"), prevue(8)] })).toBeNull();
+    expect(carte(0, { depart: null })).toBeNull();
+  });
+  it("respecte demain et ne plus montrer", () => {
+    const suivi = { ecartees: ["premiere_seance" as const], reportees: {} };
+    expect(carte(0, { suivi })).toBeNull();
+    const reportee = { ecartees: [], reportees: { sortie_longue: J(5) } };
+    expect(carte(5, { suivi: reportee })).toBe("premiere_seance");
   });
 });

@@ -8,6 +8,7 @@ import {
   type Seance,
   type SeanceDictee,
 } from "@train-it/domaine";
+import { avisAttendu } from "./accueil.ts";
 import {
   alertesSeance,
   enregistrerSeance,
@@ -108,6 +109,7 @@ export async function accepter(b: Base, p: PropositionClaude, m: Moment): Promis
   const e = await examiner(b, p, m);
   if (!e) throw { code: "proposition_perimee" };
   if (e.alertes.some((a) => a.bloque)) throw { code: "proposition_bloquee" };
+  if (p.action === "ajouter" && (await avisAttendu(b))) throw { code: "avis_attendu" };
   if (!e.apres) await supprimer(b, "seances", e.avant!.id);
   // L'identifiant du dépôt sert à la séance : accepter deux fois n'en crée pas deux.
   else if (!e.avant) await enregistrerSeance(b, e.apres, p.id);

@@ -293,5 +293,26 @@
     "lu_le": "2026-12-26",
     "solidite": "prudence",
     "note": "Semaines au même nombre de sorties avant d'en ajouter une."
+  },
+  "marche_course_j": {
+    "valeur": 14,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Jours de marche et course pour qui ne court pas. Ensuite l'app redemande le niveau, sauf si les sorties notées suffisent."
+  },
+  "marche_course_min": {
+    "valeur": 30,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Durée d'une séance de marche et course, en minutes."
+  },
+  "debut_sans_dure_j": {
+    "valeur": 56,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Jours sans séance dure pour qui partait de zéro."
   }
 }

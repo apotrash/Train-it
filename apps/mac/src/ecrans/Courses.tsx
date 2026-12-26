@@ -20,7 +20,7 @@ import {
   retablir,
   supprimer,
 } from "@train-it/donnees";
-import { lazy, type ReactNode, Suspense, useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import { lirePdf, lireSite, rangerGpx } from "../systeme/courses.ts";
 import { Garde } from "../systeme/Garde.tsx";
 import type { Resultat } from "../systeme/importer.ts";
@@ -57,30 +57,27 @@ const ONGLETS = ["Mes courses", "Traces"] as const;
 export function Courses({ jour, deposees = [] }: { jour: Jour; deposees?: readonly Resultat[] }) {
   const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>(deposees.length > 0 ? "Traces" : "Mes courses");
   const onglets = <Onglets noms={ONGLETS} actuel={onglet} choisir={setOnglet} />;
-  if (onglet === "Mes courses") return <MesCourses jour={jour} onglets={onglets} />;
   return (
     <Page titre="Courses">
       {onglets}
-      <Traces deposees={deposees} />
+      {onglet === "Traces" ? <Traces deposees={deposees} /> : <MesCourses jour={jour} />}
     </Page>
   );
 }
 
-function MesCourses({ jour, onglets }: { jour: Jour; onglets: ReactNode }) {
+/** `ajouter` : donné par la première ouverture seulement ; vrai, il ouvre tout de suite le choix d'une course. */
+export function MesCourses({ jour, ajouter }: { jour: Jour; ajouter?: boolean }) {
   const r = useRequete(`courses:${jour}`, () => tableau(jour));
-  const [edition, setEdition] = useState<Edition | null>(null);
+  const [edition, setEdition] = useState<Edition | null>(ajouter ? { ajout: true } : null);
   const [supprimee, setSupprimee] = useState<Course | null>(null);
   const fermer = () => setEdition(null);
   return (
-    <Page
-      titre="Courses"
-      action={
-        <Bouton principal onClick={() => setEdition({ ajout: true })}>
+    <>
+      <Ligne>
+        <Bouton principal={ajouter === undefined} onClick={() => setEdition({ ajout: true })}>
           Ajouter une course
         </Bouton>
-      }
-    >
-      {onglets}
+      </Ligne>
       {edition && "ajout" in edition && (
         <AjoutCourse jour={jour} remplir={(brouillon) => setEdition({ course: null, brouillon })} fermer={fermer} />
       )}
@@ -118,7 +115,7 @@ function MesCourses({ jour, onglets }: { jour: Jour; onglets: ReactNode }) {
           )}
         </Selon>
       </Bloc>
-    </Page>
+    </>
   );
 }
 

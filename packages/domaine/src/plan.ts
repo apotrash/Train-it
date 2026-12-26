@@ -38,6 +38,15 @@ export function phases(depart: Jour, course: Jour): Phase[] {
   });
 }
 
+/** Semaines jusqu'à la course et semaines du plan complet, ou `null` si le temps suffit. */
+export function preparationCourte(depart: Jour, course: Jour): { semaines: number; completes: number } | null {
+  const completes = Math.ceil(
+    SEMAINES_SPECIFIQUE + SEMAINES_DEVELOPPEMENT + SEMAINES_BASE_MIN + repere("affutage_j") / 7,
+  );
+  const semaines = Math.floor(joursEntre(depart, course) / 7);
+  return semaines >= 0 && semaines < completes ? { semaines, completes } : null;
+}
+
 export type Decompte = { jours: number; semaines: number; phase: NomPhase | null };
 
 export function decompte(course: Pick<Course, "jour">, depart: Jour, aujourdhui: Jour): Decompte | null {

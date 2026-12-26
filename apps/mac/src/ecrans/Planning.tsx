@@ -45,6 +45,7 @@ import {
   Semaine,
 } from "../ui/index.tsx";
 import { Ajustements } from "./Ajustements.tsx";
+import { AvisMedical } from "./AvisMedical.tsx";
 import { Disponibilites, enMinutes } from "./Disponibilites.tsx";
 import { Contenu, EditeurSeance } from "./EditeurSeance.tsx";
 import { Nutrition } from "./Nutrition.tsx";
@@ -280,6 +281,7 @@ function Apercu({
   garder: (p: Extract<Proposition, { possible: true }>) => Promise<void>;
   fermer: () => void;
 }) {
+  if (!p.possible && p.raison === "avis_medical") return <AvisMedical jour={jourActuel()} />;
   if (!p.possible) return <Message>{REFUS[p.raison]}</Message>;
   return (
     <Bloc titre="Semaine proposée">

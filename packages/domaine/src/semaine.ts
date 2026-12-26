@@ -2,7 +2,7 @@
  * Semaine proposée. Des règles fixes choisissent les séances, puis leur trouvent une place.
  * Rien n'est enregistré ici : la personne garde ou refuse.
  */
-import { composer, NOMS_SEANCE, raccourcir } from "./blocs.ts";
+import { alternerMarcheEtCourse, composer, NOMS_SEANCE, raccourcir, TITRE_MARCHE_COURSE } from "./blocs.ts";
 import { type Cadre, empiete, type Fenetre, fenetresLibres, instantLocal, type Occupe, placer } from "./creneaux.ts";
 import type { EtatDuJour } from "./etat.ts";
 import {
@@ -22,10 +22,10 @@ import { enPause, type Pause, palierDeReprise } from "./reprise.ts";
 import { ajouterJours, type Jour, joursEntre, lundi } from "./temps.ts";
 import type { Course, Seance, TypeSeance } from "./types.ts";
 
-export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 3 } as const;
+export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 4 } as const;
 export const REGLE_CRENEAU = { nom: "creneau_occupe", version: 1 } as const;
 
-/** Point de départ déclaré, tant que les sorties enregistrées ne suffisent pas. */
+/** Point de départ déclaré, tant que les sorties enregistrées ne suffisent pas. Zéro mètre : la personne ne court pas. */
 export type Niveau = {
   jour: Jour;
   plus_longue_m: number;
@@ -56,6 +56,8 @@ export type Contexte = {
   remplacees: readonly Seance[];
   occupes: readonly Occupe[];
   pauses: readonly Pause[];
+  /** Un signe d'alerte a été déclaré et aucun médecin n'a encore donné son accord. */
+  avis_attendu?: boolean;
 };
 
 export type Proposee = Omit<Seance, "id" | "etat">;
@@ -65,15 +67,16 @@ export type Explication =
   | { sujet: "longue"; distance_m: number; plus_longue_m: number }
   | { sujet: "facile"; distance_m: number }
   | { sujet: "sorties"; prevues: number; voulues: number }
+  | { sujet: "calage" | "sans_dure" | "marche_course" }
   | { sujet: "reprise"; rang: number; total: number; jours: number }
   | { sujet: "raccourcies" }
   | { sujet: "retirees"; types: TypeSeance[] };
 
 export type Proposition =
-  | { possible: false; raison: "passee" | "pause" | "niveau" | "repos" | "complete" | "aucun_creneau" }
+  | { possible: false; raison: "passee" | "avis_medical" | "pause" | "niveau" | "repos" | "complete" | "aucun_creneau" }
   | { possible: true; seances: Proposee[]; explications: Explication[]; alertes: Alerte[] };
 
-type Dose = { type: TypeSeance; duree_s: number; distance_m: number | null; volume: number };
+type Dose = { type: TypeSeance; duree_s: number; distance_m: number | null; volume: number; marche_course?: true };
 type Place = Dose & { jour: Jour; debut: number };
 
 const PAS_M = 500;
@@ -104,7 +107,8 @@ function habitude(c: Contexte): { distance_m: number; s_par_m: number } | null {
       s_par_m: mediane(recentes.map((s) => s.duree_s / s.distance_m!)),
     };
   }
-  return c.niveau && { distance_m: c.niveau.habituelle_m, s_par_m: c.niveau.habituelle_s / c.niveau.habituelle_m };
+  if (!c.niveau || c.niveau.habituelle_m <= 0) return null;
+  return { distance_m: c.niveau.habituelle_m, s_par_m: c.niveau.habituelle_s / c.niveau.habituelle_m };
 }
 
 /**
@@ -160,8 +164,19 @@ function typeDur(phase: NomPhase, rang: number): TypeSeance {
 
 type Besoins = { courses: Dose[]; renfos: number; explications: Explication[] };
 
+/** Jours depuis que la personne a dit ne pas courir, ou `null` si elle courait déjà. */
+const joursDepuisZero = (c: Contexte): number | null =>
+  c.niveau?.habituelle_m === 0 ? joursEntre(c.niveau.jour, c.semaine) : null;
+
 /** Séances utiles cette semaine, de la plus importante à la moins importante. */
 function besoins(c: Contexte): Besoins | null {
+  const zero = joursDepuisZero(c);
+  if (zero !== null && zero < repere("marche_course_j")) {
+    const duree_s = repere("marche_course_min") * 60;
+    const dose: Dose = { type: "endurance", duree_s, distance_m: null, volume: 1, marche_course: true };
+    const n = Math.min(c.cadre.sorties, SORTIES_DE_BASE);
+    return { courses: Array.from({ length: n }, () => dose), renfos: 1, explications: [{ sujet: "marche_course" }] };
+  }
   const h = habitude(c);
   const dimanche = ajouterJours(c.semaine, 6);
   const limite = limiteSortie(dimanche, avecNiveau(c.sorties, c.niveau));
@@ -195,9 +210,17 @@ function besoins(c: Contexte): Besoins | null {
   if (reprise) explications.push({ sujet: "reprise", rang: reprise.rang, total: reprise.total, jours: reprise.jours });
   else if (affutage || allegee) explications.push({ sujet: affutage ? "affutage" : "allegee" });
 
+  // La première semaine vérifie les réponses et l'habitude du ressenti : rien de dur, rien de plus long que d'ordinaire.
+  const calage = rang === 0 && !reprise && !affutage;
+  const sansDure = calage || (zero !== null && zero < repere("debut_sans_dure_j"));
+  if (sansDure) explications.push({ sujet: calage ? "calage" : "sans_dure" });
+
   // Toujours strictement sous la limite, par paliers de 500 m.
-  const visee =
-    f < 1 ? Math.round((plus_longue_m * f) / PAS_M) * PAS_M : (Math.ceil(limite / PAS_M - 1e-9) - 1) * PAS_M;
+  const visee = calage
+    ? Math.floor(plus_longue_m / PAS_M + 1e-9) * PAS_M
+    : f < 1
+      ? Math.round((plus_longue_m * f) / PAS_M) * PAS_M
+      : (Math.ceil(limite / PAS_M - 1e-9) - 1) * PAS_M;
   const plafond = Math.floor((repere(PLAFONDS[phase]) * 3600) / h.s_par_m / PAS_M) * PAS_M;
   const orange = c.etat === "orange";
   const calme = orange || reprise !== null;
@@ -211,7 +234,7 @@ function besoins(c: Contexte): Besoins | null {
   const dure_m = Math.min(h.distance_m, (repere("dure_max_min") * 60) / h.s_par_m);
   const dure: Dose = { ...facile(f, dure_m), type: typeDur(phase, rang) };
   const courses = [longue, facile(f, visee_facile)];
-  if (!calme) courses.push(dure);
+  if (!calme) courses.push(sansDure ? facile(f, visee_facile) : dure);
   // Au-delà de trois, les sorties ajoutées sont courtes et faciles.
   const sorties = nombreDeSorties(c);
   while (courses.length < sorties) courses.push(facile(0.6 * f));
@@ -358,6 +381,7 @@ const reduite = (d: Dose, f: number): Dose => ({
 
 export function proposerSemaine(c: Contexte): Proposition {
   if (ajouterJours(c.semaine, 6) < c.aujourdhui) return { possible: false, raison: "passee" };
+  if (c.avis_attendu) return { possible: false, raison: "avis_medical" };
   if (enPause(c.pauses)) return { possible: false, raison: "pause" };
   if (c.etat === "rouge") return { possible: false, raison: "repos" };
   const tout = besoins(c);
@@ -390,11 +414,11 @@ function rendre(c: Contexte, b: Besoins, places: Place[], raccourcies: boolean, 
         jour: p.jour,
         debut_utc: iso(p.debut),
         type: p.type,
-        titre: NOMS_SEANCE[p.type],
+        titre: p.marche_course ? TITRE_MARCHE_COURSE : NOMS_SEANCE[p.type],
         duree_s: p.duree_s,
         distance_m: p.distance_m,
         denivele_m: null,
-        blocs: composer(p.type, p.duree_s, p.volume),
+        blocs: p.marche_course ? alternerMarcheEtCourse(p.duree_s) : composer(p.type, p.duree_s, p.volume),
         origine: "calcul",
       }),
     );

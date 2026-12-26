@@ -4,6 +4,7 @@ import {
   type AlerteCourse,
   type AutreCreneau,
   type Bloc,
+  type CarteDepart,
   type ChampCourse,
   type Cible,
   type EtatDuJour,
@@ -17,6 +18,7 @@ import {
   type RaisonPause,
   type Seance,
   type Sport,
+  type TypeSeance,
   type ValeurCourse,
   type Vigilance,
   versionCourte,
@@ -105,6 +107,7 @@ export const PAUSES: Record<RaisonPause, string> = {
   autre: "Autre",
 };
 const ERREURS: Record<string, string> = {
+  aucun_jour: "Choisis au moins un jour.",
   heures_inversees: "L'heure au plus tard doit venir après l'heure au plus tôt.",
   zones_incompletes: "Remplis les quatre limites de zone, ou laisse-les toutes vides.",
   zones_desordonnees: "Chaque limite de zone doit dépasser la précédente et rester sous ta FC maximale.",
@@ -149,6 +152,7 @@ const ERREURS: Record<string, string> = {
   claude_absent: "L'app Claude ne s'est pas ouverte. Installe-la depuis claude.com, puis recommence.",
   proposition_perimee: "Le planning a changé depuis cette proposition. Elle ne peut plus s'appliquer.",
   proposition_bloquee: "Un garde-fou bloque cette séance. Demande autre chose à Claude, ou compose-la dans Planning.",
+  avis_attendu: "Tu as signalé un signe d'alerte. Confirme d'abord l'accord d'un médecin dans Aujourd'hui.",
   trousseau: "Le trousseau du Mac a refusé l'accès.",
 };
 export const SERVICES: Record<string, string> = { google_agenda: "Google Agenda" };
@@ -306,6 +310,12 @@ export function texteExplication(e: Explication): string {
       return `Phase : ${PHASES[e.phase].toLowerCase()}.`;
     case "longue":
       return `Sortie longue de ${km(e.distance_m)}. Ta plus longue des 30 derniers jours fait ${km(e.plus_longue_m)}.`;
+    case "calage":
+      return "Semaine de calage : rien de dur, et aucune sortie plus longue que ta plus longue récente. C'est un choix de prudence.";
+    case "sans_dure":
+      return "Que des sorties faciles tant que ton corps s'habitue à courir. C'est un choix de prudence.";
+    case "marche_course":
+      return "Tu alternes une minute de course facile et deux minutes de marche. Dans deux semaines, Train-it te demandera où tu en es. C'est un choix de prudence.";
     case "sorties":
       return `Sorties prévues : ${e.prevues}, pour ${e.voulues} souhaitées. J'en ajoute une à la fois, après trois semaines tenues. C'est un choix de prudence.`;
     case "facile":
@@ -359,9 +369,65 @@ export const REFUS: Record<Extract<Proposition, { possible: false }>["raison"], 
   pause: "Ton plan est en pause. Reprends-le pour recevoir une semaine adaptée.",
   passee: "Cette semaine est passée.",
   niveau: "Train-it ne connaît pas ton niveau des 30 derniers jours. Indique-le dans tes disponibilités.",
+  avis_medical: "Vois d'abord un médecin. Ta course et tes réponses sont gardées.",
   repos: "Ton état du jour est rouge : repos. La semaine se proposera quand ton ressenti ira mieux.",
   complete: "Cette semaine est déjà complète.",
   aucun_creneau: "Aucun créneau libre cette semaine avec tes disponibilités.",
+};
+/** À quoi sert une séance, en une phrase. */
+export const UTILITES: Record<TypeSeance, string> = {
+  endurance: "Courir sans forcer, en pouvant parler : c'est la base du plan.",
+  longue: "Habituer ton corps à durer, sans chercher la vitesse.",
+  cotes: "Monter plus fort, pour que les montées de ta course coûtent moins.",
+  seuil: "Tenir plus longtemps une allure soutenue.",
+  marche: "Monter en marchant vite, comme en course.",
+  descente: "Préparer tes cuisses et ton pied aux descentes.",
+  renforcement: "Rendre tes jambes et ton dos plus solides.",
+};
+export const texteNiveau = (sorties: number, habituelle_m: number, habituelle_s: number) =>
+  `Environ ${km(sorties * habituelle_m)} par semaine, à ${allure(habituelle_s / (habituelle_m / 1000))}.`;
+export const textePreparation = (p: { semaines: number; completes: number }) =>
+  `Préparation courte : ${p.semaines} semaines, contre ${p.completes} pour le plan complet. Chaque phase sera réduite. Une distance plus courte ou une date plus lointaine serait plus prudente.`;
+export const CARTES_DEPART: Record<CarteDepart, { titre: string; texte: string; action: string | null }> = {
+  premiere_seance: {
+    titre: "Ta première séance arrive",
+    texte:
+      "Lis son contenu avant de partir. L'effort va de 1 à 10 : jusqu'à 4, tu peux parler en courant. Rien n'oblige à aller plus vite.",
+    action: "Voir ma semaine",
+  },
+  noter_seance: {
+    titre: "Après ta séance",
+    texte:
+      "Touche C'est fait, puis corrige la durée et la distance. La suite du plan part de ce que tu as vraiment couru.",
+    action: null,
+  },
+  ressenti_sortie: {
+    titre: "Raconte ta première sortie",
+    texte:
+      "Note l'effort et les douleurs : vingt secondes suffisent. Une douleur, même légère, allège la séance suivante.",
+    action: "Ouvrir mes sorties",
+  },
+  etat_du_matin: {
+    titre: "Comment te sens-tu ce matin ?",
+    texte: "Réponds plus bas. Par exemple, une fatigue de 7 sur 10 ou plus raccourcit la séance du jour.",
+    action: null,
+  },
+  agenda: {
+    titre: "Évite tes heures de travail",
+    texte:
+      "Relie Google Agenda : les prochaines semaines se placeront autour de tes rendez-vous. Train-it voit seulement les heures occupées. Compte une dizaine de minutes, une seule fois.",
+    action: "Relier mon agenda",
+  },
+  sortie_longue: {
+    titre: "Prépare ta sortie longue",
+    texte: "Regarde quoi boire et manger dans la séance, puis choisis ou dessine un parcours.",
+    action: "Choisir un parcours",
+  },
+  semaine_suivante: {
+    titre: "Prépare la semaine suivante",
+    texte: "Propose-la, relis-la, garde-la. Ensuite, tu sais tout faire et ces conseils s'arrêtent.",
+    action: "Ouvrir la semaine",
+  },
 };
 export const texteCreneau = (c: AutreCreneau, duree_courte: string) =>
   `${dateLongue(c.jour)} à ${heure(c.debut_utc)}${c.courte ? `, version courte de ${duree_courte}` : ""}`;

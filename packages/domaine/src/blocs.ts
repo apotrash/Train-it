@@ -39,6 +39,19 @@ export function composer(type: TypeSeance, duree_s: number, volume = 1): Bloc[] 
   ];
 }
 
+export const TITRE_MARCHE_COURSE = "Marche et course";
+const MARCHE = { echauffement_s: 300, course_s: 60, marche_s: 120, retour_s: 240 };
+/** Pour qui ne court pas encore : une minute de course facile, deux minutes de marche, et on recommence. */
+export function alternerMarcheEtCourse(duree_s: number): Bloc[] {
+  const { echauffement_s, course_s, marche_s, retour_s } = MARCHE;
+  const fois = Math.max(1, Math.floor((duree_s - echauffement_s - retour_s) / (course_s + marche_s)));
+  return [
+    { nom: "echauffement", duree_s: echauffement_s, effort: [1, 2] },
+    { nom: "effort", duree_s: course_s, effort: [2, 4], fois, recup_s: marche_s },
+    { nom: "retour", duree_s: duree_s - echauffement_s - fois * (course_s + marche_s), effort: [1, 2] },
+  ];
+}
+
 type Taille = Pick<Seance, "duree_s" | "distance_m" | "denivele_m" | "blocs">;
 
 export const dureeBlocs = (blocs: readonly Bloc[]): number =>

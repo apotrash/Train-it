@@ -28,7 +28,9 @@ export const PAGES_REGLAGES = [
 
 export type PageReglages = (typeof PAGES_REGLAGES)[number];
 /** Ouvre une rubrique, et la page voulue dans les réglages. */
-export type Aller = (...ou: ["Courses"] | ["Planning", Jour?] | ["Sorties"] | ["Réglages", PageReglages]) => void;
+export type Aller = (
+  ...ou: ["Aujourd'hui"] | ["Courses"] | ["Planning", Jour?] | ["Sorties"] | ["Réglages", PageReglages]
+) => void;
 
 export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; premiere?: PageReglages }) {
   const [page, setPage] = useState(premiere);
@@ -88,7 +90,7 @@ function Seuils() {
   );
 }
 
-function Avis() {
+export function Avis() {
   const r = useRequete("avis", avis.actifs);
   const [refus, setRefus] = useState(false);
   const regler = async (actif: boolean) => setRefus(!(await avis.regler(actif)) && actif);
