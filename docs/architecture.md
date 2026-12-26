@@ -26,7 +26,7 @@
 - **La nutrition donne des repères, jamais un régime.** `nutrition.ts` ne propose ni déficit, ni effort à jeun, ni complément. Sans poids, il rend des grammes par kilo. Le palier de glucides vient des essais notés avec leur digestion.
 - **Un arrêt non déclaré se demande.** Des séances manquées sans sortie depuis plus de trois jours : l'app demande la raison, qui change la reprise, au lieu de la supposer.
 - **La première ouverture n'a pas d'écran à elle.** `Accueil.tsx` enchaîne les pages de tous les jours et retient l'étape en cours.
-- **Le niveau se déclare une fois**, puis les sorties réelles le remplacent. Sans sortie ni déclaration de moins de 30 jours, l'app demande au lieu de supposer.
+- **Le niveau se déclare une fois**, puis les sorties réelles le remplacent. Sans sortie ni déclaration de moins de 30 jours, l'app demande au lieu de supposer. Le nombre de sorties part de ce qui est déjà couru, pas de ce qui est souhaité, puis monte d'une sortie à la fois.
 - **Profil, montre et course sont des données**, pas du code.
 
 - **L'agenda ne dit que « occupé ».** L'autorisation demandée à Google ne permet pas de lire un titre, un lieu ou un participant. Un agenda illisible arrête la lecture : le croire vide libérerait des heures de travail. Se déconnecter efface les clés et les heures.

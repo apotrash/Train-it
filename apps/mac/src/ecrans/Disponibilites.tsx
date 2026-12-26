@@ -42,6 +42,7 @@ export function Disponibilites({
       plus_longue_m: Math.max(n("plus_longue"), n("habituelle")) * 1000,
       habituelle_m: n("habituelle") * 1000,
       habituelle_s: n("habituelle_duree") * 60,
+      sorties_semaine: n("sorties_actuelles"),
     } satisfies Niveau;
     await reglerTout(base, { "plan.cadre": cadre, "plan.niveau": niveau });
     fermer?.();
@@ -85,10 +86,27 @@ export function Disponibilites({
             requis
           />
           <Choix nom="moment" libelle="Moment préféré en semaine" valeur={c.moment} options={MOMENTS} />
-          <Champ nom="sorties" libelle="Sorties par semaine" type="number" min={1} max={5} valeur={c.sorties} requis />
+          <Champ
+            nom="sorties"
+            libelle="Sorties souhaitées par semaine"
+            type="number"
+            min={1}
+            max={5}
+            valeur={c.sorties}
+            requis
+          />
         </Ligne>
         <p>Ton niveau des 30 derniers jours. Tes vraies sorties le remplaceront au fil des semaines.</p>
         <Ligne>
+          <Champ
+            nom="sorties_actuelles"
+            libelle="Sorties par semaine en ce moment"
+            type="number"
+            min={1}
+            max={7}
+            valeur={actuel?.sorties_semaine}
+            requis
+          />
           <Champ
             nom="plus_longue"
             libelle="Plus longue sortie, en km"

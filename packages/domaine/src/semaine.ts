@@ -22,11 +22,18 @@ import { enPause, type Pause, palierDeReprise } from "./reprise.ts";
 import { ajouterJours, type Jour, joursEntre, lundi } from "./temps.ts";
 import type { Course, Seance, TypeSeance } from "./types.ts";
 
-export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 2 } as const;
+export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 3 } as const;
 export const REGLE_CRENEAU = { nom: "creneau_occupe", version: 1 } as const;
 
 /** Point de départ déclaré, tant que les sorties enregistrées ne suffisent pas. */
-export type Niveau = { jour: Jour; plus_longue_m: number; habituelle_m: number; habituelle_s: number };
+export type Niveau = {
+  jour: Jour;
+  plus_longue_m: number;
+  habituelle_m: number;
+  habituelle_s: number;
+  /** Absent des niveaux enregistrés avant que la question soit posée. */
+  sorties_semaine?: number;
+};
 
 export type SortiePassee = Passee & { duree_s: number; seance_id: string | null };
 
@@ -56,6 +63,8 @@ export type Explication =
   | { sujet: "phase"; phase: NomPhase }
   | { sujet: "allegee" | "affutage" | "semaine_de_course" | "apres_course" | "etat_orange" | "deja_commencee" }
   | { sujet: "longue"; distance_m: number; plus_longue_m: number }
+  | { sujet: "facile"; distance_m: number }
+  | { sujet: "sorties"; prevues: number; voulues: number }
   | { sujet: "reprise"; rang: number; total: number; jours: number }
   | { sujet: "raccourcies" }
   | { sujet: "retirees"; types: TypeSeance[] };
@@ -72,6 +81,8 @@ const VOULU_MIN = { matin: 8 * 60, midi: 12 * 60, soir: 18 * 60 + 30 };
 const VOULU_REPOS_MIN = 9 * 60;
 const ENTRE_COURSE_ET_RENFO_S = 300;
 const MIN_LONGUES_MESUREES = 4;
+/** Longue, facile et dure : la semaine de base, quand on ne sait pas combien de fois la personne court. */
+const SORTIES_DE_BASE = 3;
 
 const mediane = (v: number[]) => v.sort((a, b) => a - b)[Math.floor(v.length / 2)]!;
 const finDeSemaine = (j: Jour) => joursEntre(lundi(j), j) >= 5;
@@ -94,6 +105,43 @@ function habitude(c: Contexte): { distance_m: number; s_par_m: number } | null {
     };
   }
   return c.niveau && { distance_m: c.niveau.habituelle_m, s_par_m: c.niveau.habituelle_s / c.niveau.habituelle_m };
+}
+
+/**
+ * Distance visée pour la sortie facile : un pas de plus que la deuxième plus longue sortie des dernières semaines,
+ * la première étant la sortie longue. Sans régularité réelle, elle reste à la distance ordinaire.
+ */
+function facileVisee(c: Contexte, h: { distance_m: number; s_par_m: number }): number {
+  const semaines = [1, 2, 3, 4].map((k) => {
+    const de = ajouterJours(c.semaine, -7 * k);
+    const fin = ajouterJours(de, 6);
+    const d = c.sorties
+      .filter((s) => !s.ignoree && A_PIED.includes(s.sport) && s.jour >= de && s.jour <= fin)
+      .map((s) => s.distance_m ?? 0);
+    return d.sort((a, b) => b - a)[1] ?? 0;
+  });
+  if (semaines.filter((d) => d > 0).length < repere("facile_semaines_regulieres")) return h.distance_m;
+  // Le renforcement qui suit doit encore tenir dans la durée maximale d'un soir de semaine.
+  const place = c.cadre.duree_max_semaine_min - repere("renforcement_min") - ENTRE_COURSE_ET_RENFO_S / 60;
+  const plafond = (Math.min(repere("facile_max_min"), place) * 60) / h.s_par_m;
+  const visee = Math.floor(Math.min(Math.max(...semaines) + PAS_M, plafond) / PAS_M) * PAS_M;
+  return Math.max(h.distance_m, visee);
+}
+
+/**
+ * Nombre de sorties de la semaine, sans dépasser celui voulu : le nombre déjà tenu plusieurs semaines, plus une.
+ * Sans assez de semaines courues, c'est le nombre déclaré.
+ */
+function nombreDeSorties(c: Contexte): number {
+  const parSemaine = Array.from({ length: repere("sorties_fenetre_semaines") }, (_, k) => {
+    const de = ajouterJours(c.semaine, -7 * (k + 1));
+    const fin = ajouterJours(de, 6);
+    const courues = c.sorties.filter((s) => !s.ignoree && A_PIED.includes(s.sport) && s.jour >= de && s.jour <= fin);
+    return new Set(courues.map((s) => s.jour)).size;
+  });
+  const tenues = parSemaine.sort((a, b) => b - a)[repere("sorties_semaines_tenues") - 1] ?? 0;
+  const possibles = tenues > 0 ? tenues + 1 : (c.niveau?.sorties_semaine ?? SORTIES_DE_BASE);
+  return Math.max(1, Math.min(c.cadre.sorties, possibles));
 }
 
 const PLAFONDS = {
@@ -132,8 +180,8 @@ function besoins(c: Contexte): Besoins | null {
   const allegee = !affutage && rang >= 0 && rang % cycle === cycle - 1;
 
   const explications: Explication[] = [{ sujet: "phase", phase }];
-  const facile = (facteur: number): Dose => {
-    const distance_m = Math.round((h.distance_m * facteur) / PAS_M) * PAS_M;
+  const facile = (facteur: number, base_m = h.distance_m): Dose => {
+    const distance_m = Math.round((base_m * facteur) / PAS_M) * PAS_M;
     return { type: "endurance", distance_m, duree_s: minutes(distance_m * h.s_par_m), volume: facteur };
   };
   if (deCourse || apres) {
@@ -158,12 +206,19 @@ function besoins(c: Contexte): Besoins | null {
   explications.push({ sujet: "longue", distance_m, plus_longue_m });
   if (orange) explications.push({ sujet: "etat_orange" });
 
-  const dure: Dose = { ...facile(f), type: typeDur(phase, rang) };
-  const courses = [longue, facile(f)];
+  const visee_facile = calme ? h.distance_m : facileVisee(c, h);
+  if (visee_facile > h.distance_m && f === 1) explications.push({ sujet: "facile", distance_m: visee_facile });
+  const dure_m = Math.min(h.distance_m, (repere("dure_max_min") * 60) / h.s_par_m);
+  const dure: Dose = { ...facile(f, dure_m), type: typeDur(phase, rang) };
+  const courses = [longue, facile(f, visee_facile)];
   if (!calme) courses.push(dure);
   // Au-delà de trois, les sorties ajoutées sont courtes et faciles.
-  while (courses.length < c.cadre.sorties) courses.push(facile(0.6 * f));
-  return { courses: courses.slice(0, Math.max(1, c.cadre.sorties)), renfos: f < 1 || calme ? 1 : 2, explications };
+  const sorties = nombreDeSorties(c);
+  while (courses.length < sorties) courses.push(facile(0.6 * f));
+  if (sorties < c.cadre.sorties && f === 1 && !calme) {
+    explications.push({ sujet: "sorties", prevues: sorties, voulues: c.cadre.sorties });
+  }
+  return { courses: courses.slice(0, sorties), renfos: f < 1 || calme ? 1 : 2, explications };
 }
 
 const memeRole = (a: TypeSeance, b: TypeSeance) =>
