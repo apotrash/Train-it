@@ -414,7 +414,7 @@ export function autresCreneaux(
     .sort((a, b) => Math.abs(joursEntre(s.jour, a)) - Math.abs(joursEntre(s.jour, b)))
     .flatMap((j) => essai(j, s.duree_s, false))
     .slice(0, 1);
-  const court = Math.max(repere("version_courte_min") * 60, s.duree_s * repere("version_courte_facteur"));
+  const court = versionCourte(s).duree_s;
   const courte = memeJour.length === 0 && court < s.duree_s ? essai(s.jour, court, true) : [];
   return [...memeJour, ...autreJour, ...courte];
 }

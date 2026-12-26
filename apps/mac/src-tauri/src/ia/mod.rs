@@ -2,10 +2,12 @@
 //! Avant chaque appel, son coût le plus élevé attendu doit tenir dans le plafond du mois.
 
 mod courses;
+mod seances;
 #[cfg(test)]
 mod tests;
 
 pub use courses::{ALire, Lecture, chercher, lire};
+pub use seances::composer;
 
 use crate::{
     base::Base,

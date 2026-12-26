@@ -5,6 +5,9 @@ import type { Jour } from "./temps.ts";
 export type TypeSeance = "endurance" | "longue" | "cotes" | "seuil" | "marche" | "descente" | "renforcement";
 export type EtatSeance = "prevue" | "faite" | "manquee" | "annulee";
 
+/** Fourchette visée : battements par minute, ou secondes par kilomètre de la plus rapide à la plus lente. */
+export type Cible = { sur: "fc" | "allure"; de: number; a: number };
+
 /** Effort de 1 à 10. Un bloc répété indique `fois` et sa récupération. */
 export type Bloc = {
   nom: "echauffement" | "effort" | "facile" | "retour" | "renforcement";
@@ -12,6 +15,7 @@ export type Bloc = {
   effort: [number, number];
   fois?: number;
   recup_s?: number;
+  cible?: Cible;
 };
 
 export type Seance = {
