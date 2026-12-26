@@ -217,6 +217,15 @@ pub fn resume_du_jour(e: E, texte: String) {
     }
 }
 
+/// Ouvre une page dans le navigateur de la personne. Jamais un fichier ni une autre app.
+#[tauri::command(async)]
+pub fn ouvrir_page(adresse: &str) -> Res<()> {
+    if !adresse.starts_with("https://") {
+        return Err(Erreur::ServiceInjoignable("adresse refusée".into()));
+    }
+    crate::agenda::ouvrir_navigateur(adresse)
+}
+
 /// Accorde la barre de titre et les menus à l'écran. Tout autre mot suit le Mac.
 #[tauri::command]
 pub fn apparence(app: AppHandle, choix: &str) {

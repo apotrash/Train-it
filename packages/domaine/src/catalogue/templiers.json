@@ -1,0 +1,514 @@
+{
+  "evenement": "Festival des Templiers",
+  "lieu": "Millau, Aveyron",
+  "releve_le": "2026-12-26T12:00:00.000Z",
+  "reglement": "https://www.templiersevents.com/templiers/reglementtempliers.pdf",
+  "courses": [
+    {
+      "nom": "Grand Trail des Templiers",
+      "site": "https://www.festivaldestempliers.com/courses/grand-trail-des-templiers",
+      "trace": "https://tracedetrail.fr/fr/trace/325090",
+      "public": null,
+      "jour": "2027-10-24",
+      "departs": ["05:10", "05:35", "05:50"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 80000,
+      "denivele_m": 3497,
+      "materiel": [
+        "Réserve d'eau de 0,75 L",
+        "Lampe frontale",
+        "Téléphone chargé",
+        "Couverture de survie",
+        "Éco-tasse",
+        "Éco-assiette"
+      ],
+      "passages": [
+        {
+          "nom": "Peyreleau",
+          "km": 22.8,
+          "ravitaillement": true,
+          "barriere": "9h30"
+        },
+        {
+          "nom": "Saint-André-de-Vézines",
+          "km": 36.3,
+          "ravitaillement": true,
+          "barriere": "12h05"
+        },
+        {
+          "nom": "La Roque-Sainte-Marguerite (point d'eau)",
+          "km": null,
+          "ravitaillement": false,
+          "barriere": null
+        },
+        {
+          "nom": "La Salvage",
+          "km": 55.4,
+          "ravitaillement": true,
+          "barriere": "16h35"
+        },
+        {
+          "nom": "Mas de Bru (point d'eau)",
+          "km": 64,
+          "ravitaillement": false,
+          "barriere": "18h25"
+        },
+        {
+          "nom": "Massebiau (point d'eau)",
+          "km": 69.8,
+          "ravitaillement": false,
+          "barriere": "19h30"
+        },
+        {
+          "nom": "Ferme du Cade",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        }
+      ]
+    },
+    {
+      "nom": "Endurance Trail",
+      "site": "https://www.festivaldestempliers.com/courses/endurance-trail",
+      "trace": "https://tracedetrail.fr/fr/trace/325091",
+      "public": null,
+      "jour": "2027-10-22",
+      "departs": ["04:00", "04:25"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 100500,
+      "denivele_m": 4075,
+      "materiel": [
+        "Réserve d'eau de 0,75 L",
+        "Lampe frontale",
+        "Téléphone chargé",
+        "Couverture de survie",
+        "Éco-tasse",
+        "Éco-assiette"
+      ],
+      "passages": [
+        {
+          "nom": "Puech Margue (point d'eau)",
+          "km": 22.3,
+          "ravitaillement": false,
+          "barriere": "8h15"
+        },
+        {
+          "nom": "Le Rozier",
+          "km": 30.3,
+          "ravitaillement": true,
+          "barriere": "9h40"
+        },
+        {
+          "nom": "Le Truel",
+          "km": 41.8,
+          "ravitaillement": true,
+          "barriere": "12h15"
+        },
+        {
+          "nom": "La Roujarie",
+          "km": 52.9,
+          "ravitaillement": false,
+          "barriere": "15h00"
+        },
+        {
+          "nom": "Saint-André-de-Vézines",
+          "km": 57.7,
+          "ravitaillement": true,
+          "barriere": "16h05"
+        },
+        {
+          "nom": "La Roque-Sainte-Marguerite (point d'eau)",
+          "km": 69.2,
+          "ravitaillement": false,
+          "barriere": "18h35"
+        },
+        {
+          "nom": "La Salvage",
+          "km": 76.7,
+          "ravitaillement": true,
+          "barriere": "20h15"
+        },
+        {
+          "nom": "Mas de Bru (point d'eau)",
+          "km": 85.2,
+          "ravitaillement": false,
+          "barriere": "22h55"
+        },
+        {
+          "nom": "Massebiau (point d'eau)",
+          "km": 89.9,
+          "ravitaillement": false,
+          "barriere": "00h30 le lendemain"
+        },
+        {
+          "nom": "Le Cade",
+          "km": 93.9,
+          "ravitaillement": true,
+          "barriere": "01h30 le lendemain"
+        }
+      ]
+    },
+    {
+      "nom": "Intégrale des Causses",
+      "site": "https://www.festivaldestempliers.com/courses/integrale-des-causses",
+      "trace": "https://tracedetrail.fr/fr/trace/325089",
+      "public": null,
+      "jour": "2027-10-22",
+      "departs": ["06:30", "06:50"],
+      "lieu": "Peyreleau",
+      "distance_m": 60100,
+      "denivele_m": 2628,
+      "materiel": [
+        "Réserve d'eau de 0,75 L",
+        "Lampe frontale",
+        "Téléphone chargé",
+        "Couverture de survie",
+        "Éco-tasse",
+        "Éco-assiette"
+      ],
+      "passages": [
+        {
+          "nom": "Saint-André-de-Vézines",
+          "km": 17.7,
+          "ravitaillement": true,
+          "barriere": "10h30"
+        },
+        {
+          "nom": "La Roque-Sainte-Marguerite (point d'eau)",
+          "km": null,
+          "ravitaillement": false,
+          "barriere": null
+        },
+        {
+          "nom": "La Salvage",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        },
+        {
+          "nom": "Mas de Bru (point d'eau)",
+          "km": null,
+          "ravitaillement": false,
+          "barriere": null
+        },
+        {
+          "nom": "Massebiau (point d'eau)",
+          "km": null,
+          "ravitaillement": false,
+          "barriere": null
+        },
+        {
+          "nom": "Le Cade",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        }
+      ]
+    },
+    {
+      "nom": "Rock'Voizine",
+      "site": "https://www.festivaldestempliers.com/courses/rock-voizine",
+      "trace": "https://tracedetrail.fr/fr/trace/327572",
+      "public": null,
+      "jour": "2027-10-22",
+      "departs": ["06:00", "06:20"],
+      "lieu": "St-André-de-Vézines",
+      "distance_m": 50500,
+      "denivele_m": 1834,
+      "materiel": [
+        "Réserve d'eau de 0,75 L",
+        "Lampe frontale",
+        "Téléphone chargé",
+        "Couverture de survie",
+        "Éco-tasse",
+        "Éco-assiette"
+      ],
+      "passages": [
+        {
+          "nom": "La Bresse",
+          "km": 16.5,
+          "ravitaillement": true,
+          "barriere": "8h45"
+        },
+        {
+          "nom": "Longuiers",
+          "km": 24.1,
+          "ravitaillement": true,
+          "barriere": "10h35"
+        },
+        {
+          "nom": "Lauglanou",
+          "km": 42.7,
+          "ravitaillement": true,
+          "barriere": "14h35"
+        }
+      ]
+    },
+    {
+      "nom": "Boffi Fifty",
+      "site": "https://www.festivaldestempliers.com/courses/boffi-fifty",
+      "trace": "https://tracedetrail.fr/fr/trace/325088",
+      "public": null,
+      "jour": "2027-10-23",
+      "departs": ["06:40", "07:05"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 46500,
+      "denivele_m": 2005,
+      "materiel": ["Réserve d'eau de 0,75 L", "Lampe frontale pour les derniers coureurs", "Éco-tasse", "Éco-assiette"],
+      "passages": [
+        {
+          "nom": "Betpaumes",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        },
+        {
+          "nom": "Lauglanou",
+          "km": 17.8,
+          "ravitaillement": true,
+          "barriere": "10h35"
+        },
+        {
+          "nom": "Ravin du Monna",
+          "km": 35.7,
+          "ravitaillement": false,
+          "barriere": "14h45"
+        },
+        {
+          "nom": "Point d'eau",
+          "km": 36,
+          "ravitaillement": false,
+          "barriere": null
+        },
+        {
+          "nom": "Le Cade",
+          "km": 41.7,
+          "ravitaillement": true,
+          "barriere": "17h00"
+        }
+      ],
+      "a_verifier": ["passages"]
+    },
+    {
+      "nom": "Marathon des Causses",
+      "site": "https://www.festivaldestempliers.com/courses/marathon-des-causses",
+      "trace": "https://tracedetrail.fr/fr/trace/325086",
+      "public": null,
+      "jour": "2027-10-23",
+      "departs": ["12:10", "12:35"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 33600,
+      "denivele_m": 1550,
+      "materiel": ["Réserve d'eau de 0,75 L", "Lampe frontale pour les derniers coureurs", "Éco-tasse", "Éco-assiette"],
+      "passages": [
+        {
+          "nom": "Betpaumes",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        },
+        {
+          "nom": "La Cresse",
+          "km": 13,
+          "ravitaillement": false,
+          "barriere": "15h10"
+        },
+        {
+          "nom": "Lauglanou",
+          "km": 20.1,
+          "ravitaillement": true,
+          "barriere": "16h50"
+        },
+        {
+          "nom": "Le Cade",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        }
+      ]
+    },
+    {
+      "nom": "Marathon du Larzac",
+      "site": "https://www.festivaldestempliers.com/courses/marathon-du-larzac",
+      "trace": "https://tracedetrail.fr/fr/trace/325087",
+      "public": null,
+      "jour": "2027-10-22",
+      "departs": ["06:40", "07:00"],
+      "lieu": "La Salvage",
+      "distance_m": 33500,
+      "denivele_m": 1357,
+      "materiel": ["Réserve d'eau de 0,75 L", "Lampe frontale", "Éco-tasse", "Éco-assiette"],
+      "passages": [
+        {
+          "nom": "Mas de Bru",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        },
+        {
+          "nom": "Le Cade",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        }
+      ]
+    },
+    {
+      "nom": "Monna Lisa Trail",
+      "site": "https://www.festivaldestempliers.com/courses/monna-lisa-trail",
+      "trace": "https://tracedetrail.fr/fr/trace/325085",
+      "public": null,
+      "jour": "2027-10-23",
+      "departs": ["09:25", "09:50"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 31500,
+      "denivele_m": 1210,
+      "materiel": ["Réserve d'eau de 0,6 L", "Éco-tasse", "Éco-assiette"],
+      "passages": [
+        {
+          "nom": "Betpaumes",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        },
+        {
+          "nom": "Lauglanou",
+          "km": 22.9,
+          "ravitaillement": true,
+          "barriere": "14h30"
+        }
+      ]
+    },
+    {
+      "nom": "Dourbie Formi",
+      "site": "https://www.festivaldestempliers.com/courses/dourbie-formi",
+      "trace": "https://tracedetrail.fr/fr/trace/325084",
+      "public": null,
+      "jour": "2027-10-23",
+      "departs": ["07:10", "07:35"],
+      "lieu": "La Graufesenque – Millau",
+      "distance_m": 23000,
+      "denivele_m": 1229,
+      "materiel": ["Réserve d'eau de 0,6 L", "Lampe frontale", "Éco-tasse", "Éco-assiette"],
+      "passages": [
+        {
+          "nom": "Mas de Bru",
+          "km": 8.4,
+          "ravitaillement": false,
+          "barriere": "9h00"
+        },
+        {
+          "nom": "Massebiau",
+          "km": 17.7,
+          "ravitaillement": true,
+          "barriere": "11h10"
+        }
+      ]
+    },
+    {
+      "nom": "VO2 Trail",
+      "site": "https://www.festivaldestempliers.com/courses/vo2-trail",
+      "trace": "https://tracedetrail.fr/fr/trace/325083",
+      "public": null,
+      "jour": "2027-10-23",
+      "departs": ["16:00", "16:25"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 17800,
+      "denivele_m": 689,
+      "materiel": ["Réserve d'eau de 0,6 L", "Lampe frontale pour les derniers coureurs", "Éco-tasse", "Éco-assiette"],
+      "passages": [
+        {
+          "nom": "Lauglanou",
+          "km": 9.1,
+          "ravitaillement": true,
+          "barriere": "18h30"
+        }
+      ]
+    },
+    {
+      "nom": "Junior Trail",
+      "site": "https://www.festivaldestempliers.com/courses/junior-trail",
+      "trace": "https://tracedetrail.fr/fr/trace/325082",
+      "public": "moins de 20 ans, nés en 2008 et 2009",
+      "jour": "2027-10-23",
+      "departs": ["15:50"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 17800,
+      "denivele_m": 689,
+      "materiel": ["Réserve d'eau de 0,6 L", "Lampe frontale pour les derniers coureurs", "Éco-tasse", "Éco-assiette"],
+      "passages": [
+        {
+          "nom": "Lauglanou",
+          "km": null,
+          "ravitaillement": true,
+          "barriere": null
+        }
+      ]
+    },
+    {
+      "nom": "Trail des Troubadours",
+      "site": "https://www.festivaldestempliers.com/courses/troubadours",
+      "trace": "https://tracedetrail.fr/fr/trace/325081",
+      "public": null,
+      "jour": "2027-10-23",
+      "departs": ["14:30", "14:50"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 13200,
+      "denivele_m": 572,
+      "materiel": ["Réserve d'eau de 0,6 L", "Éco-tasse", "Éco-assiette"],
+      "passages": []
+    },
+    {
+      "nom": "La Templière",
+      "site": "https://www.festivaldestempliers.com/courses/templiere",
+      "trace": "https://tracedetrail.fr/fr/trace/325080",
+      "public": "réservée aux femmes",
+      "jour": "2027-10-23",
+      "departs": ["13:45", "13:55"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 7700,
+      "denivele_m": 287,
+      "materiel": ["Éco-tasse", "Éco-assiette"],
+      "passages": []
+    },
+    {
+      "nom": "KD Trail",
+      "site": "https://www.festivaldestempliers.com/courses/kd-trail",
+      "trace": "https://tracedetrail.fr/fr/trace/325079",
+      "public": "réservée aux cadets et cadettes",
+      "jour": "2027-10-23",
+      "departs": ["13:40"],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": 7700,
+      "denivele_m": 287,
+      "materiel": ["Éco-tasse", "Éco-assiette"],
+      "passages": []
+    },
+    {
+      "nom": "Kinder Trail",
+      "site": "https://www.festivaldestempliers.com/courses/kinder-trail",
+      "trace": null,
+      "public": "enfants nés de 2013 à 2018, de 800 m à 2,4 km selon l'âge",
+      "jour": "2027-10-23",
+      "departs": [],
+      "lieu": "Domaine St Estève – Millau",
+      "distance_m": null,
+      "denivele_m": null,
+      "materiel": [],
+      "passages": []
+    },
+    {
+      "nom": "Course Sport Adapté Solidaire",
+      "site": "https://www.festivaldestempliers.com/courses/sport-adapte",
+      "trace": null,
+      "public": "groupes encadrés par des éducateurs, 1,5 ou 3 km",
+      "jour": "2027-10-21",
+      "departs": ["14:00"],
+      "lieu": null,
+      "distance_m": null,
+      "denivele_m": null,
+      "materiel": [],
+      "passages": []
+    }
+  ]
+}

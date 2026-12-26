@@ -78,6 +78,7 @@ export const systeme = {
   reglerDemarrageAuto: (actif: boolean) => invoke<void>("regler_demarrage_auto", { actif }),
   /** Montre la fenêtre et rend le temps d'ouverture en millisecondes. */
   pret: () => invoke<number>("pret"),
+  ouvrirPage: (adresse: string) => invoke<void>("ouvrir_page", { adresse }),
   apparence: (choix: Apparence) => invoke<void>("apparence", { choix }),
   resumeDuJour: (texte: string) => invoke<void>("resume_du_jour", { texte }),
 };

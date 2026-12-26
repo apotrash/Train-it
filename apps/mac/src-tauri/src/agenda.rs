@@ -79,7 +79,7 @@ impl Google {
     }
 }
 
-fn ouvrir_navigateur(url: &str) -> Res<()> {
+pub fn ouvrir_navigateur(url: &str) -> Res<()> {
     let programme = if cfg!(target_os = "macos") { "/usr/bin/open" } else { "xdg-open" };
     let s = std::process::Command::new(programme).arg(url).status()?;
     if s.success() { Ok(()) } else { Err(Erreur::ServiceInjoignable("le navigateur ne s'ouvre pas".into())) }

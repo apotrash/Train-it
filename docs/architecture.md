@@ -39,6 +39,8 @@
 - **Rien ne s'enregistre seul.** Un import remplit un formulaire. Une relecture met ses écarts dans `courses.changements`, en attente d'un accord. Une valeur refusée est retenue dans sa source.
 - **Le plafond passe avant l'appel.** Chaque tâche a un coût réservé (`reserve_usd`). Si le reste du mois ne le couvre pas, l'appel n'a pas lieu. Chaque appel laisse son coût dans `ia_appels`, jamais son contenu.
 - **La clé entre et ne ressort pas.** Elle est vérifiée puis rangée dans le trousseau ; l'écran sait seulement si elle existe.
+- **Le catalogue ne contient que des faits.** `domaine/src/catalogue/*.json` : dates, distances, barrières, matériel, relevés chez l'organisateur, avec la date du relevé. Ni texte, ni image, ni trace GPX : la personne télécharge la trace elle-même. Ajouter un événement : un fichier JSON, puis `EVENEMENTS` dans `catalogue.ts`.
+- **Une course du catalogue suit le même chemin qu'un import** : fiche préremplie, corrigée, enregistrée, puis relue sur le site.
 - Les calendriers de courses sont bloqués (`CALENDRIERS`) : leurs conditions interdisent la collecte ou n'ont pas été vérifiées.
 - Changer de modèle : `MODELE` et les prix juste en dessous, dans `ia/mod.rs`.
 
