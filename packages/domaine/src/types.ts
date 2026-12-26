@@ -163,3 +163,23 @@ export function mesuresVides(n: number): Mesures {
     exclu: new Uint8Array(n),
   };
 }
+
+export type Position = { lat: number; lon: number };
+
+/** Point posé sur la carte. `droit` : rejoint depuis l'étape précédente sans suivre les chemins. */
+export type Etape = Position & { droit: boolean };
+
+/** Parcours de la bibliothèque. Sa ligne est dans le fichier GPX rangé sous `original`. */
+export type Parcours = {
+  id: string;
+  nom: string;
+  origine: "import" | "dessin";
+  original: string;
+  distance_m: number;
+  montee_m: number | null;
+  descente_m: number | null;
+  altitudes: "fichier" | "ign" | null;
+  /** Vide pour un fichier importé. */
+  etapes: Etape[];
+  difficulte: number | null;
+};

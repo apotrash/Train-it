@@ -24,6 +24,7 @@ pub const TABLES: &[&str] = &[
     "ressentis",
     "creneaux_occupes",
     "ajustements",
+    "traces",
 ];
 const RESERVEES: &[&str] = &["id", "profil_id", "cree_le", "modifie_le", "appareil_id", "supprime_le"];
 

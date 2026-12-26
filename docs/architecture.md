@@ -46,6 +46,15 @@
 
 `saisie.ts` : sans montre, « C'est fait » crée une sortie sans mesures, dont la clé commence par `saisie:`. Elle compte comme les autres dans le plan. Quand une sortie de montre arrive le même jour, avec une activité et une durée proches, `importerSortie` complète la même ligne : ressenti et séance restent liés. Toute nouvelle source de sorties doit passer par `importerSortie`.
 
+## Traces et itinéraires
+
+- **Une trace est un fichier GPX d'origine et une ligne dans `traces`.** Un parcours dessiné garde en plus ses points de passage : il reste modifiable. La même trace importée deux fois ne compte qu'une fois.
+- **Le tracé se calcule sur le Mac.** `itineraire.rs` lance BRouter le temps d'un calcul, sans serveur ni port ouvert. Le moteur et les zones de carte se téléchargent à la demande ; un programme dont l'empreinte diffère est refusé.
+- **Le dénivelé vient de l'IGN**, tous les 20 m : celui du moteur se trompe trop en forêt. Hors de France, ou sans réseau, il reste absent jusqu'à un nouvel essai. `traces.altitudes` dit d'où viennent les altitudes.
+- **Ce qui sort du Mac** : les points du parcours pour les altitudes, et les mots d'une recherche de lieu, vers l'IGN. L'écran le dit.
+- **La difficulté est un plafond**, sur l'échelle des sentiers de T1 à T6. T4 par défaut.
+- Changer de moteur ou de Java : adresses et empreintes dans `Sources::officielles`, puis `cargo test -- --ignored`, qui installe le vrai moteur et trace une île.
+
 ## Le compte Claude de la personne
 
 - L'app Claude lance ce même programme avec `--claude` (`claude/serveur.rs`, protocole MCP, sans fenêtre ni réseau). L'extension `.mcpb`, fabriquée sur le Mac, ne contient qu'un lanceur : mettre Train-it à jour suffit.

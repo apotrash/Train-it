@@ -7,6 +7,7 @@ import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { allure, dateLongue, duree, km, metres, ou, SPORTS } from "../textes.ts";
 import { Bloc, Bouton, Discret, Donnees, Lien, Ligne, Liste, Message, Page, Selon } from "../ui/index.tsx";
+import { BilanImport } from "./BilanImport.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
 import { SaisieSortie } from "./SaisieSortie.tsx";
 
@@ -48,7 +49,7 @@ function Toutes({ aujourdhui, ouvrir, resultats, noter }: Omit<Props, "ouverte">
     >
       <input ref={champ} type="file" accept=".fit" multiple hidden onChange={importer} />
       {saisie && <SaisieSortie jour={aujourdhui} fermer={() => setSaisie(false)} noter={ouvrir} />}
-      <Bilan resultats={resultats} />
+      <BilanImport resultats={resultats} quoi="sortie" />
       <Bloc>
         <Selon
           de={r}
@@ -71,19 +72,6 @@ function Toutes({ aujourdhui, ouvrir, resultats, noter }: Omit<Props, "ouverte">
         </Selon>
       </Bloc>
     </Page>
-  );
-}
-
-function Bilan({ resultats }: { resultats: Resultat[] }) {
-  if (resultats.length === 0) return null;
-  const nouvelles = resultats.filter((r) => "nouvelle" in r && r.nouvelle).length;
-  const connues = resultats.filter((r) => "nouvelle" in r && !r.nouvelle).length;
-  return (
-    <div role="status">
-      {nouvelles > 0 && <p>{nouvelles === 1 ? "1 sortie importée." : `${nouvelles} sorties importées.`}</p>}
-      {connues > 0 && <p>{connues === 1 ? "1 sortie était déjà là." : `${connues} sorties étaient déjà là.`}</p>}
-      {resultats.map((r) => "erreur" in r && <Message key={r.nom}>{`${r.nom} : ${r.erreur}`}</Message>)}
-    </div>
   );
 }
 

@@ -107,9 +107,9 @@ export async function enregistrerSeance(b: Base, champs: Partial<NouvelleSeance>
   return (await b.ecrire([{ action: "enregistrer", table: "seances", ...(id ? { id } : {}), champs }]))[0]!;
 }
 
-export const supprimer = (b: Base, table: "seances" | "courses" | "sorties" | "pesees", id: string) =>
+export const supprimer = (b: Base, table: "seances" | "courses" | "sorties" | "pesees" | "traces", id: string) =>
   b.ecrire([{ action: "supprimer", table, id }]);
-export const retablir = (b: Base, table: "seances" | "courses" | "sorties" | "pesees", id: string) =>
+export const retablir = (b: Base, table: "seances" | "courses" | "sorties" | "pesees" | "traces", id: string) =>
   b.ecrire([{ action: "retablir", table, id }]);
 
 export type NouvelleCourse = Pick<Course, "nom" | "jour" | "role"> & Partial<Omit<Course, "id">>;
@@ -183,7 +183,7 @@ export function deciderChangement(b: Base, c: Course, ch: Changement, accepte: b
 export function attacherTrace(
   b: Base,
   c: Course,
-  t: Trace,
+  t: Pick<Trace, "distance_m" | "denivele_m">,
   fichier: { nom: string; empreinte: string },
   instant: string,
 ) {

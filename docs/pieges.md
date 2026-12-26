@@ -21,3 +21,6 @@
 | Un client `reqwest` bloquant s'arrête s'il est créé dans une commande `async`                                      | Passer par `en_fond` (`commandes.rs`)                                                   |
 | Google supprime un client inutilisé pendant six mois                                                               | Une lecture par heure suffit ; sinon en créer un nouveau                                |
 | `verifier` et la construction de l'app écrivent la même interface dans `dist`, et échouent s'ils tournent ensemble | Les lancer l'un après l'autre                                                           |
+| Le registre d'images de GitHub répond 403 à une demande sans `User-Agent`                                          | Client créé avec `AGENT` (`itineraire.rs`)                                              |
+| Recréer les marques de la carte pendant un glissement l'interrompt                                                 | Ne les refaire que si les étapes changent, pas quand un dénivelé arrive (`Traceur.tsx`) |
+| Avec BRouter, un réglage mal nommé est ignoré sans erreur                                                          | Vérifier qu'un changement de réglage change le tracé                                    |

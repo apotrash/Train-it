@@ -42,6 +42,20 @@ pub fn exporter(b: &Base, vers: &Path, le: DateTime<Local>) -> Res<PathBuf> {
     Ok(cible)
 }
 
+/// Un fichier déjà présent n'est jamais remplacé : le nom reçoit un numéro.
+pub fn exporter_gpx(b: &Base, vers: &Path, empreinte: &str, nom: &str) -> Res<PathBuf> {
+    let contenu = originaux::lire(b, empreinte)?;
+    let nom = nom_sur(nom.trim());
+    // Un point en tête cacherait le fichier dans le Finder.
+    let nom = Some(nom.trim_start_matches('.')).filter(|n| !n.is_empty()).unwrap_or("trace");
+    let cible = (1..)
+        .map(|n| vers.join(if n == 1 { format!("{nom}.gpx") } else { format!("{nom} {n}.gpx") }))
+        .find(|c| !c.exists())
+        .ok_or_else(|| Erreur::DemandeRefusee("nom déjà pris".into()))?;
+    originaux::ecrire_entier(&cible, &contenu)?;
+    Ok(cible)
+}
+
 /// Le nom vient d'un fichier reçu : il ne doit pas pouvoir désigner un autre dossier.
 fn nom_sur(nom: &str) -> String {
     nom.chars()
@@ -108,6 +122,18 @@ mod tests {
         assert!(fichiers[0].ends_with("-.._.._sortie.fit"), "{fichiers:?}");
         assert_eq!(std::fs::read(e.join("originaux").join(&fichiers[0])).unwrap(), b"fichier fictif");
         assert_eq!(noms(vers.path()).len(), 1);
+    }
+
+    #[test]
+    fn une_trace_exportee_ne_remplace_rien() {
+        let (d, vers) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let b = Base::ouvrir(d.path()).unwrap();
+        let o = originaux::ranger(&b, "x.gpx", b"<gpx/>").unwrap();
+        for _ in 0..2 {
+            exporter_gpx(&b, vers.path(), &o.empreinte, "../Boucle / 10 km").unwrap();
+        }
+        exporter_gpx(&b, vers.path(), &o.empreinte, " ").unwrap();
+        assert_eq!(noms(vers.path()), ["_Boucle _ 10 km 2.gpx", "_Boucle _ 10 km.gpx", "trace.gpx"]);
     }
 
     #[test]

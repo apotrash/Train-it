@@ -5,6 +5,7 @@ import { avis, base, systeme } from "../systeme/pont.ts";
 import { relireTout, useRequete } from "../systeme/requetes.ts";
 import { Bloc, Bouton, Discret, Ligne, Message, Onglets, Page, Selon } from "../ui/index.tsx";
 import { Affichage } from "./Affichage.tsx";
+import { Cartes } from "./Cartes.tsx";
 import { Chiffrement } from "./Chiffrement.tsx";
 import { ClaudeSurMac } from "./ClaudeSurMac.tsx";
 import { CleClaude } from "./CleClaude.tsx";
@@ -17,6 +18,7 @@ export const PAGES_REGLAGES = [
   "Disponibilités",
   "Connexions",
   "Entraînement",
+  "Cartes",
   "Notifications",
   "Textes de l'IA",
   "Affichage",
@@ -41,6 +43,7 @@ export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; p
         </>
       )}
       {page === "Entraînement" && <Seuils />}
+      {page === "Cartes" && <Cartes />}
       {page === "Notifications" && <Avis />}
       {page === "Textes de l'IA" && <CleClaude />}
       {page === "Affichage" && <Affichage />}
