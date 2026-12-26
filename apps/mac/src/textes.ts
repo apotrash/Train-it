@@ -306,6 +306,8 @@ export function texteExplication(e: Explication): string {
       return `Phase : ${PHASES[e.phase].toLowerCase()}.`;
     case "longue":
       return `Sortie longue de ${km(e.distance_m)}. Ta plus longue des 30 derniers jours fait ${km(e.plus_longue_m)}.`;
+    case "facile":
+      return `Sortie facile de ${km(e.distance_m)}, un peu plus longue car tes dernières semaines sont régulières.`;
     case "allegee":
       return "Semaine allégée, comme une semaine sur quatre. C'est un choix de prudence.";
     case "reprise":

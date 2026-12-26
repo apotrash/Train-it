@@ -22,7 +22,7 @@ import { enPause, type Pause, palierDeReprise } from "./reprise.ts";
 import { ajouterJours, type Jour, joursEntre, lundi } from "./temps.ts";
 import type { Course, Seance, TypeSeance } from "./types.ts";
 
-export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 2 } as const;
+export const REGLE_SEMAINE = { nom: "semaine_proposee", version: 3 } as const;
 export const REGLE_CRENEAU = { nom: "creneau_occupe", version: 1 } as const;
 
 /** Point de départ déclaré, tant que les sorties enregistrées ne suffisent pas. */
@@ -56,6 +56,7 @@ export type Explication =
   | { sujet: "phase"; phase: NomPhase }
   | { sujet: "allegee" | "affutage" | "semaine_de_course" | "apres_course" | "etat_orange" | "deja_commencee" }
   | { sujet: "longue"; distance_m: number; plus_longue_m: number }
+  | { sujet: "facile"; distance_m: number }
   | { sujet: "reprise"; rang: number; total: number; jours: number }
   | { sujet: "raccourcies" }
   | { sujet: "retirees"; types: TypeSeance[] };
@@ -96,6 +97,27 @@ function habitude(c: Contexte): { distance_m: number; s_par_m: number } | null {
   return c.niveau && { distance_m: c.niveau.habituelle_m, s_par_m: c.niveau.habituelle_s / c.niveau.habituelle_m };
 }
 
+/**
+ * Distance visée pour la sortie facile : un pas de plus que la deuxième plus longue sortie des dernières semaines,
+ * la première étant la sortie longue. Sans régularité réelle, elle reste à la distance ordinaire.
+ */
+function facileVisee(c: Contexte, h: { distance_m: number; s_par_m: number }): number {
+  const semaines = [1, 2, 3, 4].map((k) => {
+    const de = ajouterJours(c.semaine, -7 * k);
+    const fin = ajouterJours(de, 6);
+    const d = c.sorties
+      .filter((s) => !s.ignoree && A_PIED.includes(s.sport) && s.jour >= de && s.jour <= fin)
+      .map((s) => s.distance_m ?? 0);
+    return d.sort((a, b) => b - a)[1] ?? 0;
+  });
+  if (semaines.filter((d) => d > 0).length < repere("facile_semaines_regulieres")) return h.distance_m;
+  // Le renforcement qui suit doit encore tenir dans la durée maximale d'un soir de semaine.
+  const place = c.cadre.duree_max_semaine_min - repere("renforcement_min") - ENTRE_COURSE_ET_RENFO_S / 60;
+  const plafond = (Math.min(repere("facile_max_min"), place) * 60) / h.s_par_m;
+  const visee = Math.floor(Math.min(Math.max(...semaines) + PAS_M, plafond) / PAS_M) * PAS_M;
+  return Math.max(h.distance_m, visee);
+}
+
 const PLAFONDS = {
   base: "longue_max_base_h",
   developpement: "longue_max_developpement_h",
@@ -132,8 +154,8 @@ function besoins(c: Contexte): Besoins | null {
   const allegee = !affutage && rang >= 0 && rang % cycle === cycle - 1;
 
   const explications: Explication[] = [{ sujet: "phase", phase }];
-  const facile = (facteur: number): Dose => {
-    const distance_m = Math.round((h.distance_m * facteur) / PAS_M) * PAS_M;
+  const facile = (facteur: number, base_m = h.distance_m): Dose => {
+    const distance_m = Math.round((base_m * facteur) / PAS_M) * PAS_M;
     return { type: "endurance", distance_m, duree_s: minutes(distance_m * h.s_par_m), volume: facteur };
   };
   if (deCourse || apres) {
@@ -158,8 +180,11 @@ function besoins(c: Contexte): Besoins | null {
   explications.push({ sujet: "longue", distance_m, plus_longue_m });
   if (orange) explications.push({ sujet: "etat_orange" });
 
-  const dure: Dose = { ...facile(f), type: typeDur(phase, rang) };
-  const courses = [longue, facile(f)];
+  const visee_facile = calme ? h.distance_m : facileVisee(c, h);
+  if (visee_facile > h.distance_m && f === 1) explications.push({ sujet: "facile", distance_m: visee_facile });
+  const dure_m = Math.min(h.distance_m, (repere("dure_max_min") * 60) / h.s_par_m);
+  const dure: Dose = { ...facile(f, dure_m), type: typeDur(phase, rang) };
+  const courses = [longue, facile(f, visee_facile)];
   if (!calme) courses.push(dure);
   // Au-delà de trois, les sorties ajoutées sont courtes et faciles.
   while (courses.length < c.cadre.sorties) courses.push(facile(0.6 * f));
