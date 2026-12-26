@@ -21,6 +21,7 @@ import { Contenu } from "./EditeurSeance.tsx";
 import { Nutrition } from "./Nutrition.tsx";
 import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
+import { Propositions } from "./Propositions.tsx";
 import type { Aller } from "./Reglages.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
 import { Resume } from "./Resume.tsx";
@@ -86,6 +87,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
             {d.blocages.map((b) => (
               <SeanceBloquee key={b.seance.id} b={b} />
             ))}
+            <Propositions />
             {d.resume && <Resume r={d.resume} jour={jour} aller={aller} />}
             <AVoir jour={jour} aller={aller} />
             <Bloc titre="Ton état">

@@ -137,6 +137,9 @@ const ERREURS: Record<string, string> = {
   connexion_abandonnee: "Connexion abandonnée.",
   connexion_expiree: "Pas de réponse dans le navigateur depuis cinq minutes. Recommence quand tu veux.",
   service_injoignable: "Le service ne répond pas. Vérifie ta connexion Internet.",
+  claude_absent: "L'app Claude ne s'est pas ouverte. Installe-la depuis claude.com, puis recommence.",
+  proposition_perimee: "Le planning a changé depuis cette proposition. Elle ne peut plus s'appliquer.",
+  proposition_bloquee: "Un garde-fou bloque cette séance. Demande autre chose à Claude, ou compose-la dans Planning.",
   trousseau: "Le trousseau du Mac a refusé l'accès.",
 };
 export const SERVICES: Record<string, string> = { google_agenda: "Google Agenda" };

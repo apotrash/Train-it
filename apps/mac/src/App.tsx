@@ -12,6 +12,7 @@ import { Secours } from "./ecrans/Restauration.tsx";
 import { Sorties } from "./ecrans/Sorties.tsx";
 import { useApparence } from "./systeme/apparence.ts";
 import { useAvis } from "./systeme/avis.ts";
+import { useDepots } from "./systeme/claude.ts";
 import { relireLesSites } from "./systeme/courses.ts";
 import { Garde } from "./systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "./systeme/importer.ts";
@@ -53,6 +54,7 @@ export function App() {
     acces.etat === "erreur" && ["base_indisponible", "base_plus_recente"].includes(codeErreur(acces.erreur));
 
   useAvis(acces.etat === "pret");
+  useDepots(acces.etat === "pret");
   useApparence();
 
   const accueil = useRequete("accueil", () => etapeAccueil(base));

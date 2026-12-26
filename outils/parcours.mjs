@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { createInterface } from "node:readline";
 import { setTimeout as attendre } from "node:timers/promises";
 import { fabriquerFit } from "../packages/fit/test/fabriquer.ts";
 
@@ -124,6 +125,21 @@ async function remplir(valeurs) {
     );
     if (!fait) throw new Error(`Champ absent : ${nom}`);
   }
+}
+/** Parle au programme comme le fait l'app Claude : une question par ligne, une réponse par ligne. */
+async function demanderAClaude(outil, args) {
+  const p = spawn(APP, ["--claude", "--donnees", donnees], { stdio: ["pipe", "pipe", "ignore"] });
+  const lignes = createInterface({ input: p.stdout })[Symbol.asyncIterator]();
+  const ecrire = (o) => p.stdin.write(`${JSON.stringify({ jsonrpc: "2.0", ...o })}\n`);
+  const lireLigne = async () => JSON.parse((await lignes.next()).value).result;
+  const client = { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "parcours", version: "1" } };
+  ecrire({ id: 1, method: "initialize", params: client });
+  await lireLigne();
+  ecrire({ method: "notifications/initialized" });
+  ecrire({ id: 2, method: "tools/call", params: { name: outil, arguments: args } });
+  const r = await lireLigne();
+  p.stdin.end();
+  return r;
 }
 async function capture(nom) {
   writeFileSync(join(CAPTURES, `${nom}.png`), Buffer.from(await wd("GET", `/session/${session}/screenshot`), "base64"));
@@ -498,6 +514,43 @@ try {
   await capture("3-nutrition");
   etape("poids noté, consignes de nutrition calculées pour chaque séance");
   etape("résumé du dimanche lu une fois, douleur suivie par zone");
+
+  await cliquer("Réglages");
+  await cliquer("Connexions");
+  await voir("Pose tes questions à Claude");
+  const refus = await demanderAClaude("planning", {});
+  exiger(refus.isError && refus.content[0].text.includes("coupé"), "Sans accord, Claude ne lit rien.");
+  await cliquer("Autoriser et installer dans Claude");
+  await voir("Termine l'installation dans l'app Claude.");
+  exiger(readdirSync(join(donnees, "claude")).includes("Train-it.mcpb"), "L'extension doit être fabriquée.");
+  const planning = JSON.parse((await demanderAClaude("planning", {})).content[0].text);
+  exiger(planning.seances.length > 0, "Claude doit voir les séances prévues.");
+  await demanderAClaude("proposer_changement", {
+    action: "ajouter",
+    jour: jour(40),
+    raison: "Ces essais sont fictifs.",
+    contenu: {
+      type: "endurance",
+      titre: "Séance de Claude",
+      blocs: [{ nom: "facile", duree_s: 1500, effort_min: 2, effort_max: 4 }],
+    },
+  });
+  await cliquer("Aujourd'hui");
+  await voir("Raison donnée par Claude : Ces essais sont fictifs.");
+  await capture("11-proposition");
+  await cliquer("Ajouter au planning");
+  while (await js("return document.body.innerText.includes('Claude propose')")) await attendre(50);
+  const apres = JSON.parse((await demanderAClaude("planning", { du: jour(40), au: jour(40) })).content[0].text);
+  exiger(apres.seances[0]?.titre === "Séance de Claude", "La séance acceptée doit être dans le planning.");
+  exiger(apres.propositions_en_attente.length === 0, "La proposition est réglée.");
+  await cliquer("Réglages");
+  await cliquer("Connexions");
+  await voir("Dernière lecture par Claude");
+  await capture("8-claude");
+  await cliquer("Couper l'accès de Claude");
+  await voir("Pose tes questions à Claude");
+  exiger((await demanderAClaude("courses", {})).isError, "L'accès coupé l'est tout de suite.");
+  etape("Claude lit le planning, sa proposition attend l'accord, l'accès se coupe");
 
   await fermer();
   await ouvrir();

@@ -192,7 +192,7 @@ export function attacherTrace(
   });
 }
 
-type SaisieRessenti = Partial<Omit<Ressenti, "jour" | "moment" | "sortie_id">>;
+export type SaisieRessenti = Partial<Omit<Ressenti, "jour" | "moment" | "sortie_id">>;
 
 /** Enregistre le ressenti puis applique tout de suite les règles à la prochaine séance. */
 export async function noterRessenti(

@@ -42,6 +42,13 @@
 - Les calendriers de courses sont bloqués (`CALENDRIERS`) : leurs conditions interdisent la collecte ou n'ont pas été vérifiées.
 - Changer de modèle : `MODELE` et les prix juste en dessous, dans `ia/mod.rs`.
 
+## Le compte Claude de la personne
+
+- L'app Claude lance ce même programme avec `--claude` (`claude/serveur.rs`, protocole MCP, sans fenêtre ni réseau). L'extension `.mcpb`, fabriquée sur le Mac, ne contient qu'un lanceur : mettre Train-it à jour suffit.
+- **Claude lit, il n'écrit jamais dans la base.** Un ressenti ou une proposition est un fichier posé dans `claude/depots`. L'app enregistre le ressenti avec les mêmes règles qu'une saisie ; une proposition attend l'accord de la personne et passe par les mêmes garde-fous qu'une séance composée.
+- L'accord se vérifie à chaque question : le couper dans Réglages agit tout de suite.
+- Ajouter un outil : `claude/outils.json` pour ce que Claude en sait, `repondre` pour la réponse. Une trace, une position ou une clé n'en sort jamais.
+
 ## Brancher un service
 
 1. Écrire un `Connecteur` dans son propre fichier Rust. Il ne connaît que la base et son service.

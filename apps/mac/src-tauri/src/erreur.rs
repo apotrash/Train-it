@@ -51,6 +51,8 @@ pub enum Erreur {
     ConnexionExpiree,
     #[error("service injoignable : {0}")]
     ServiceInjoignable(String),
+    #[error("l'app Claude ne s'est pas ouverte")]
+    ClaudeAbsent,
     #[error("base : {0}")]
     Sql(rusqlite::Error),
     #[error("fichier : {0}")]
@@ -86,6 +88,7 @@ impl Erreur {
             Self::ConnexionAbandonnee => "connexion_abandonnee",
             Self::ConnexionExpiree => "connexion_expiree",
             Self::ServiceInjoignable(_) => "service_injoignable",
+            Self::ClaudeAbsent => "claude_absent",
             Self::Sql(_) => "sql",
             Self::Fichier(_) => "fichier",
         }

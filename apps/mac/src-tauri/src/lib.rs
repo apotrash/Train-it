@@ -1,6 +1,7 @@
 mod agenda;
 mod avis;
 mod base;
+mod claude;
 mod coffre;
 mod commandes;
 mod donnees;
@@ -37,6 +38,8 @@ pub struct Etat {
     ligne_menu: Mutex<Option<MenuItem<tauri::Wry>>>,
     demande: Mutex<bool>,
     signal: Condvar,
+    /// Dépôts de Claude déjà signalés aux écrans.
+    depots: Mutex<Vec<String>>,
     /// Tenu pendant chaque passage de la boucle.
     passage: Mutex<()>,
     /// Un seul appel à l'IA à la fois : le plafond est ainsi vérifié sur des dépenses à jour.
@@ -59,6 +62,17 @@ impl Etat {
 
 fn argument(nom: &str) -> Option<String> {
     std::env::args().skip_while(|a| a != nom).nth(1)
+}
+
+pub fn repondre_a_claude() {
+    let Some(dossier) = argument("--donnees") else {
+        eprintln!("--donnees <dossier> attendu");
+        std::process::exit(2);
+    };
+    if let Err(e) = tauri::async_runtime::block_on(claude::serveur::servir(dossier.into())) {
+        eprintln!("Train-it : {e}");
+        std::process::exit(1);
+    }
 }
 
 pub fn lancer() {
@@ -114,6 +128,11 @@ pub fn lancer() {
             commandes::course_chercher,
             commandes::course_lire,
             commandes::seance_composer,
+            commandes::claude_etat,
+            commandes::claude_autoriser,
+            commandes::claude_couper,
+            commandes::claude_depots,
+            commandes::claude_retirer,
         ])
         .setup(move |app| {
             // --donnees <dossier> : essais sur une base à part, sans toucher à la vraie.
@@ -134,6 +153,7 @@ pub fn lancer() {
                 ligne_menu: Mutex::new(None),
                 demande: Mutex::new(false),
                 signal: Condvar::new(),
+                depots: Mutex::new(Vec::new()),
                 passage: Mutex::new(()),
                 ia: tauri::async_runtime::Mutex::new(()),
             };
@@ -146,9 +166,14 @@ pub fn lancer() {
         })
         .on_window_event(|f, e| {
             // Fermer la fenêtre n'arrête pas la synchronisation. « Quitter » l'arrête.
-            if let WindowEvent::CloseRequested { api, .. } = e {
-                api.prevent_close();
-                let _ = f.hide();
+            match e {
+                WindowEvent::CloseRequested { api, .. } => {
+                    api.prevent_close();
+                    let _ = f.hide();
+                }
+                // La personne revient de Claude : ce qu'il a déposé doit être là.
+                WindowEvent::Focused(true) => signaler_depots(f.app_handle()),
+                _ => {}
             }
         })
         .build(tauri::generate_context!())
@@ -226,6 +251,7 @@ fn boucle(app: &AppHandle) {
             releve = Instant::now();
             let _ = systeme::relever_memoire(e.base.dossier());
         }
+        signaler_depots(app);
         let passage = e.passage.lock().unwrap_or_else(|p| p.into_inner());
         match synchro::passer(&e.base, &e.connecteurs, Utc::now(), raison) {
             Ok(faits) if !faits.is_empty() => drop(app.emit(commandes::MODIFIEES, ())),
@@ -243,6 +269,17 @@ fn boucle(app: &AppHandle) {
         } else {
             Raison::Horaire
         };
+    }
+}
+
+/// Claude écrit depuis un autre programme : les écrans doivent être prévenus.
+fn signaler_depots(app: &AppHandle) {
+    let e = app.state::<Etat>();
+    let noms = claude::noms_depots(e.base.dossier());
+    let mut connus = e.depots.lock().unwrap_or_else(|p| p.into_inner());
+    if *connus != noms {
+        *connus = noms;
+        let _ = app.emit(commandes::MODIFIEES, ());
     }
 }
 
