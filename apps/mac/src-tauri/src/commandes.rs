@@ -5,7 +5,7 @@ use crate::{
     base::{self, Operation},
     claude, donnees,
     erreur::{Erreur, Res},
-    ia, originaux, sauvegarde, synchro, systeme,
+    ia, itineraire, originaux, sauvegarde, synchro, systeme,
 };
 use chrono::Local;
 use serde_json::{Map, Value};
@@ -100,8 +100,7 @@ pub fn sauvegarde_restaurer(app: AppHandle, e: E, fichier: String, phrase: Strin
 #[tauri::command(async)]
 pub fn donnees_exporter(e: E) -> Res<String> {
     let d = donnees::exporter(&e.base, &donnees::telechargements()?, Local::now())?;
-    #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(&d).status();
+    montrer_dans_le_finder(&d);
     Ok(d.display().to_string())
 }
 
@@ -272,6 +271,56 @@ pub async fn course_lire(e: E<'_>, course: String, quoi: ia::ALire) -> Res<ia::L
     let client = ia::client_range(e.coffre.as_ref())?;
     let _seul = e.ia.lock().await;
     ia::lire(&e.base, &client, &course, &quoi).await
+}
+
+#[tauri::command(async)]
+pub fn itineraire_etat(e: E) -> Res<itineraire::Etat> {
+    e.itineraires.etat()
+}
+
+/// Répond quand tout est reçu. L'écran suit l'avancement avec `itineraire_etat`.
+#[tauri::command]
+pub async fn itineraire_telecharger(e: E<'_>, zones: Vec<String>) -> Res<()> {
+    e.itineraires.telecharger(&zones).await
+}
+
+#[tauri::command]
+pub fn itineraire_abandonner(e: E) {
+    e.itineraires.abandonner();
+}
+
+#[tauri::command(async)]
+pub fn itineraire_supprimer_zone(e: E, zone: String) -> Res<()> {
+    e.itineraires.supprimer_zone(&zone)
+}
+
+#[tauri::command(async)]
+pub fn itineraire_calculer(e: E, etapes: Vec<itineraire::Etape>, difficulte: u8) -> Res<itineraire::Calcul> {
+    e.itineraires.calculer(&etapes, difficulte)
+}
+
+#[tauri::command]
+pub async fn itineraire_altitudes(e: E<'_>, points: Vec<(f64, f64)>) -> Res<Vec<Option<f64>>> {
+    e.itineraires.altitudes(&points).await
+}
+
+#[tauri::command]
+pub async fn itineraire_lieux(e: E<'_>, demande: String) -> Res<Vec<itineraire::Lieu>> {
+    e.itineraires.lieux(&demande).await
+}
+
+/// Copie une trace dans Téléchargements et la montre dans le Finder. Rend son chemin.
+#[tauri::command(async)]
+pub fn gpx_exporter(e: E, empreinte: String, nom: String) -> Res<String> {
+    let f = donnees::exporter_gpx(&e.base, &donnees::telechargements()?, &empreinte, &nom)?;
+    montrer_dans_le_finder(&f);
+    Ok(f.display().to_string())
+}
+
+#[cfg_attr(not(target_os = "macos"), allow(unused_variables))]
+fn montrer_dans_le_finder(f: &Path) {
+    #[cfg(target_os = "macos")]
+    let _ = std::process::Command::new("/usr/bin/open").arg("-R").arg(f).status();
 }
 
 #[tauri::command]

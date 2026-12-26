@@ -11,6 +11,7 @@ use std::path::Path;
 pub const EVOLUTIONS: &[(&str, &str)] = &[
     ("0001_socle", include_str!("../../migrations/0001_socle.sql")),
     ("0002_courses", include_str!("../../migrations/0002_courses.sql")),
+    ("0003_traces", include_str!("../../migrations/0003_traces.sql")),
 ];
 
 const COPIES_GARDEES: usize = 3;

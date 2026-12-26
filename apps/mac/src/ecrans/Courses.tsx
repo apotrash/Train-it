@@ -19,15 +19,17 @@ import {
   retablir,
   supprimer,
 } from "@train-it/donnees";
-import { lazy, Suspense, useState } from "react";
+import { lazy, type ReactNode, Suspense, useState } from "react";
 import { lirePdf, lireSite, rangerGpx } from "../systeme/courses.ts";
 import { Garde } from "../systeme/Garde.tsx";
+import type { Resultat } from "../systeme/importer.ts";
 import { base } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { CHAMPS, date, instant, PHASES, RAPPELS, texteAlerteCourse, valeurCourse } from "../textes.ts";
-import { Bloc, Bouton, Discret, Fichier, Ligne, Liste, Message, Page, Repli, Selon } from "../ui/index.tsx";
+import { Bloc, Bouton, Discret, Fichier, Ligne, Liste, Message, Onglets, Page, Repli, Selon } from "../ui/index.tsx";
 import { AjoutCourse } from "./AjoutCourse.tsx";
 import { type Brouillon, FicheCourse, ROLES, texteSource } from "./FicheCourse.tsx";
+import { Traces } from "./Traces.tsx";
 
 const TraceCourse = lazy(() => import("./TraceCourse.tsx"));
 
@@ -48,7 +50,22 @@ async function tableau(jour: Jour): Promise<CourseSuivie[]> {
 
 type Edition = { ajout: true } | { course: Course | null; brouillon?: Brouillon };
 
-export function Courses({ jour }: { jour: Jour }) {
+const ONGLETS = ["Mes courses", "Traces"] as const;
+
+/** `deposees` : ce que des GPX déposés dans la fenêtre ont donné. */
+export function Courses({ jour, deposees = [] }: { jour: Jour; deposees?: readonly Resultat[] }) {
+  const [onglet, setOnglet] = useState<(typeof ONGLETS)[number]>(deposees.length > 0 ? "Traces" : "Mes courses");
+  const onglets = <Onglets noms={ONGLETS} actuel={onglet} choisir={setOnglet} />;
+  if (onglet === "Mes courses") return <MesCourses jour={jour} onglets={onglets} />;
+  return (
+    <Page titre="Courses">
+      {onglets}
+      <Traces deposees={deposees} />
+    </Page>
+  );
+}
+
+function MesCourses({ jour, onglets }: { jour: Jour; onglets: ReactNode }) {
   const r = useRequete(`courses:${jour}`, () => tableau(jour));
   const [edition, setEdition] = useState<Edition | null>(null);
   const [supprimee, setSupprimee] = useState<Course | null>(null);
@@ -62,6 +79,7 @@ export function Courses({ jour }: { jour: Jour }) {
         </Bouton>
       }
     >
+      {onglets}
       {edition && "ajout" in edition && (
         <AjoutCourse remplir={(brouillon) => setEdition({ course: null, brouillon })} fermer={fermer} />
       )}

@@ -7,6 +7,7 @@ mod commandes;
 mod donnees;
 mod erreur;
 mod ia;
+mod itineraire;
 mod originaux;
 mod sauvegarde;
 mod synchro;
@@ -32,6 +33,7 @@ pub struct Etat {
     base: Base,
     coffre: Arc<dyn coffre::Coffre>,
     agenda: Arc<agenda::Agenda>,
+    itineraires: itineraire::Itineraires,
     connecteurs: Vec<Arc<dyn Connecteur>>,
     debut: Instant,
     ouverture_ms: Mutex<Option<u64>>,
@@ -127,6 +129,14 @@ pub fn lancer() {
             commandes::ia_regler_plafond,
             commandes::course_chercher,
             commandes::course_lire,
+            commandes::itineraire_etat,
+            commandes::itineraire_telecharger,
+            commandes::itineraire_abandonner,
+            commandes::itineraire_supprimer_zone,
+            commandes::itineraire_calculer,
+            commandes::itineraire_altitudes,
+            commandes::itineraire_lieux,
+            commandes::gpx_exporter,
             commandes::seance_composer,
             commandes::claude_etat,
             commandes::claude_autoriser,
@@ -142,8 +152,10 @@ pub fn lancer() {
             };
             let coffre = coffre::du_systeme();
             let agenda = Arc::new(agenda::Agenda::nouveau(coffre.clone(), agenda::Google::choisir()));
+            let base = Base::ouvrir(&dossier)?;
             let etat = Etat {
-                base: Base::ouvrir(&dossier)?,
+                itineraires: itineraire::Itineraires::nouveau(&base, itineraire::Sources::choisir()),
+                base,
                 coffre,
                 // Coros et Withings s'ajouteront ici, un par un.
                 connecteurs: vec![agenda.clone()],

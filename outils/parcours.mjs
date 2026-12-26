@@ -5,7 +5,7 @@
  */
 import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -47,11 +47,36 @@ let session = "";
 
 /** Faux Google : autorise tout de suite, vérifie la preuve PKCE, rend les heures occupées demandées. */
 const google = { occupe: [], defi: "", refuse: false };
+/** Faux moteur de tracé : un point au milieu de chaque tronçon, sans suivre de vrais chemins. */
+const FAUX_JAVA = `#!/bin/sh
+for a; do :; done
+printf 'Content-type: text/plain\\n\\n'
+echo "$a" | sed 's/^lonlats=//; s/&.*//' | tr '|' '\\n' | awk -F, 'NR>1{printf "<trkpt lon=\\"%f\\" lat=\\"%f\\"></trkpt>\\n",($1+x)/2,($2+y)/2} {printf "<trkpt lon=\\"%f\\" lat=\\"%f\\"></trkpt>\\n",$1,$2; x=$1; y=$2}'
+`;
+function moteurFictif() {
+  const d = mkdtempSync(join(tmpdir(), "train-it-moteur-"));
+  writeFileSync(join(d, "faux-java"), FAUX_JAVA);
+  chmodSync(join(d, "faux-java"), 0o755);
+  return spawnSync("tar", ["-czf", "-", "-C", d, "faux-java"]).stdout;
+}
+const ign = { muet: false };
 const serveur = createServer(async (req, rep) => {
   const url = new URL(req.url, "http://faux");
   let corps = "";
   for await (const m of req) corps += m;
   const json = (statut, o) => rep.writeHead(statut, { "content-type": "application/json" }).end(JSON.stringify(o));
+  if (url.pathname === "/moteur.tgz") return rep.end(moteurFictif());
+  if (url.pathname === "/zones/E0_N45.rd5") return rep.end(Buffer.alloc(3_000_000));
+  if (url.pathname === "/altitudes") {
+    if (ign.muet) return json(503, {});
+    // Une montée régulière vers le nord : 100 m par centième de degré.
+    const lat = JSON.parse(corps).lat.split("|").map(Number);
+    return json(200, { elevations: lat.map((l) => (l - 40) * 10_000) });
+  }
+  if (url.pathname === "/lieux") {
+    const f = { properties: { toponym: "Lieu fictif", postcode: ["00000"] }, geometry: { coordinates: [2.5, 48.2] } };
+    return json(200, { features: url.searchParams.get("q") === "rien" ? [] : [f] });
+  }
   if (url.pathname === "/autorisation") {
     google.defi = url.searchParams.get("code_challenge");
     const retour = new URL(url.searchParams.get("redirect_uri"));
@@ -75,7 +100,7 @@ const serveur = createServer(async (req, rep) => {
   json(200, {});
 });
 await new Promise((fin) => serveur.listen(0, "127.0.0.1", fin));
-const GOOGLE = `http://127.0.0.1:${serveur.address().port}`;
+const FAUX = `http://127.0.0.1:${serveur.address().port}`;
 
 async function wd(methode, chemin, corps) {
   const r = await fetch(`http://127.0.0.1:${PORT}${chemin}`, {
@@ -90,7 +115,12 @@ const js = (script, ...args) => wd("POST", `/session/${session}/execute/sync`, {
 
 async function ouvrir() {
   const capabilities = {
-    alwaysMatch: { "webkitgtk:browserOptions": { binary: APP, args: ["--donnees", donnees, "--faux-google", GOOGLE] } },
+    alwaysMatch: {
+      "webkitgtk:browserOptions": {
+        binary: APP,
+        args: ["--donnees", donnees, "--faux-google", FAUX, "--faux-itineraires", FAUX],
+      },
+    },
   };
   session = (await wd("POST", "/session", { capabilities })).sessionId;
 }
@@ -384,12 +414,13 @@ try {
   // Sans accélération graphique, la carte manque mais la sortie reste lisible.
   await cliquer("Toutes les sorties");
   await js(
-    "const g=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...a){return t.startsWith('webgl')?null:g.call(this,t,...a)}",
+    "const g=window.contexte=HTMLCanvasElement.prototype.getContext; HTMLCanvasElement.prototype.getContext=function(t,...a){return t.startsWith('webgl')?null:g.call(this,t,...a)}",
   );
   await voir("1 h 00");
   await js("document.querySelector('.liste .lien').click()");
   await voir("La carte ne peut pas s'afficher");
   await voir("Courbes selon la distance");
+  await js("HTMLCanvasElement.prototype.getContext=window.contexte");
   etape("sans carte graphique, le reste de la sortie s'affiche");
 
   await cliquer("Réglages");
@@ -466,6 +497,108 @@ try {
   await capture("3-reprise");
   await cliquer("Garder cette semaine");
   etape("plan en pause, annulé, repris avec une semaine plus légère");
+
+  await cliquer("Courses");
+  await cliquer("Traces");
+  await voir("Aucune trace pour le moment.");
+  await choisirFichier(".gpx", "vide.gpx", "<gpx></gpx>");
+  await voir("Ce fichier ne contient pas de trace GPX.");
+  const importee = gpxFictif().replace("<trk>", "<trk><name>Boucle &amp; retour</name>");
+  await choisirFichier(".gpx", "importee.gpx", importee);
+  await voir("Boucle & retour");
+  await voir("Altitudes du fichier reçu.");
+  await voir("Courbes selon la distance");
+  await cliquer("Calculer le dénivelé avec l'IGN");
+  await voir("Altitudes de l'IGN.");
+  await capture("10-trace-importee");
+  await cliquer("Exporter en GPX");
+  await voir("Boucle & retour.gpx");
+  exiger(
+    readFileSync(join(maison, "Downloads", "Boucle & retour.gpx"), "utf8").includes("Boucle &amp; retour"),
+    "La trace exportée doit garder son nom.",
+  );
+  await js("document.querySelector('[name=course]').closest('details').open = true");
+  await cliquer("Utiliser cette trace");
+  await voir("Trace de la course Trail fictif");
+  await cliquer("Supprimer");
+  await voir("Boucle & retour supprimée.");
+  await cliquer("Annuler la suppression");
+  await voir("Fichier importé");
+  etape("trace importée, dénivelé recalculé, exportée, liée à une course, suppression annulée");
+
+  await cliquer("Dessiner un parcours");
+  await voir("Nouveau parcours");
+  await remplir({ lieu: "Lieu" });
+  await cliquer("Chercher");
+  await cliquer("Lieu fictif, 00000");
+  await attendre(1200);
+  // De vrais gestes de souris, en pixels depuis le milieu de la carte.
+  const souris = async (...gestes) => {
+    await js("document.querySelector('.carte').scrollIntoView({block:'center'})");
+    const c = await js(
+      "const r=document.querySelector('.carte').getBoundingClientRect(); return [r.x+r.width/2, r.y+r.height/2]",
+    );
+    const actions = gestes.map((g) =>
+      typeof g === "string"
+        ? { type: g, button: 0 }
+        : { type: "pointerMove", duration: 60, x: Math.round(c[0] + g[0]), y: Math.round(c[1] + g[1]) },
+    );
+    await wd("POST", `/session/${session}/actions`, {
+      actions: [{ type: "pointer", id: "souris", parameters: { pointerType: "mouse" }, actions }],
+    });
+    await attendre(400);
+  };
+  const toucher = (x, y) => souris([x, y], "pointerDown", "pointerUp");
+  const etapes = () => js("return document.querySelectorAll('.etape').length");
+  await remplir({ nom_trace: "Dessin fictif" });
+  await cliquer("Enregistrer le parcours");
+  await voir("Pose au moins deux points");
+  await toucher(-200, 100);
+  await toucher(200, 100);
+  await voir("il manque le moteur de tracé et la carte « Bassin parisien, Centre, Auvergne »");
+  await cliquer("Télécharger");
+  await voir("Distance");
+  await voir("Dénivelé positif\n0 m");
+  exiger((await etapes()) === 2, "Deux points attendus.");
+  await toucher(100, 100);
+  exiger((await etapes()) === 3, "Un clic sur la ligne ajoute un point au milieu.");
+  await souris([100, 100], "pointerDown", [60, 40], [0, -100], "pointerUp");
+  exiger((await etapes()) === 3, "Glisser un point n'en ajoute pas.");
+  await voir("Point 2 sur 3");
+  while (await js("return document.body.innerText.includes('Calcul en cours')")) await attendre(50);
+  exiger(
+    !(await js("return document.body.innerText.includes('Dénivelé positif\\n0 m')")),
+    "Le point déplacé vers le nord doit faire monter le parcours.",
+  );
+  await cliquer("Aller en ligne droite jusqu'ici");
+  await cliquer("Suivre les chemins jusqu'ici");
+  await cliquer("Revenir au départ");
+  exiger((await etapes()) === 4, "La boucle ajoute un point.");
+  await cliquer("Annuler le dernier geste");
+  exiger((await etapes()) === 3, "Annuler retire la boucle.");
+  await remplir({ nom_trace: "Dessin fictif" });
+  await capture("10-traceur");
+  await cliquer("Enregistrer le parcours");
+  await voir("Altitudes de l'IGN.");
+  ign.muet = true;
+  await cliquer("Modifier le parcours");
+  await voir("Modifier Dessin fictif");
+  await voir("l'IGN ne répond pas");
+  exiger((await etapes()) === 3, "Les points doivent être retrouvés.");
+  ign.muet = false;
+  await cliquer("Annuler");
+  await cliquer("Toutes les traces");
+  await cliquer("Aujourd'hui");
+  await deposer("importee.gpx", new TextEncoder().encode(importee));
+  await voir("1 trace était déjà là.");
+  await deposer("vide.gpx", new TextEncoder().encode("<gpx></gpx>"));
+  await voir("vide.gpx : Ce fichier ne contient pas de trace GPX.");
+  await voir("Dessinée dans Train-it");
+  await cliquer("Réglages");
+  await cliquer("Cartes");
+  await voir("Bassin parisien, Centre, Auvergne, 3 Mo");
+  await capture("10-cartes");
+  etape("parcours dessiné : moteur et carte téléchargés, point ajouté, glissé, boucle annulée, IGN muet");
 
   await cliquer("Recherche et aide");
   await voir("Dérive cardiaque");
@@ -581,7 +714,7 @@ try {
   await cliquer("Données et sauvegarde");
   await cliquer("Exporter mes données");
   await voir("Export terminé");
-  const [exporte] = readdirSync(join(maison, "Downloads"));
+  const exporte = readdirSync(join(maison, "Downloads")).find((n) => n.startsWith("Train-it "));
   const lu = JSON.parse(readFileSync(join(maison, "Downloads", exporte, "donnees.json"), "utf8"));
   exiger(lu.sorties.length === 1 && lu.courses.length === 1, "L'export doit contenir la sortie et la course.");
   exiger(

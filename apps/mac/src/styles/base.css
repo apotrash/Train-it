@@ -36,6 +36,8 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .phrase { user-select: text; font-weight: 600; }
 .depot { position: fixed; inset: 0; display: grid; place-items: center; background: var(--fond-discret); font-size: var(--taille-titre); z-index: 10; }
 .carte { height: var(--hauteur-carte); }
+.etape { min-width: 24px; height: 24px; padding: 0 var(--e1); border-radius: 12px; border: 2px solid var(--trace-bord); background: var(--trace); color: var(--trace-bord); font-size: var(--taille-petite); cursor: grab; }
+.etape[aria-pressed="true"] { background: var(--action); color: var(--sur-action); }
 .repere { width: 14px; height: 14px; border-radius: 50%; background: var(--trace); border: 2px solid var(--trace-bord); }
 h3 { font-size: var(--taille-petite); margin: 0; }
 .semaine { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--e1); }

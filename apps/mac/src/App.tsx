@@ -15,7 +15,7 @@ import { useAvis } from "./systeme/avis.ts";
 import { useDepots } from "./systeme/claude.ts";
 import { relireLesSites } from "./systeme/courses.ts";
 import { Garde } from "./systeme/Garde.tsx";
-import { importerFichiers, type Resultat } from "./systeme/importer.ts";
+import { estGpx, importerFichiers, importerTraces, type Resultat } from "./systeme/importer.ts";
 import { jourActuel } from "./systeme/moment.ts";
 import { base, codeErreur, systeme } from "./systeme/pont.ts";
 import { useRequete } from "./systeme/requetes.ts";
@@ -48,6 +48,8 @@ export function App() {
   const [semaine, setSemaine] = useState<Jour>();
   const [sortie, setSortie] = useState<string | null>(null);
   const [resultats, setResultats] = useState<Resultat[]>([]);
+  /** Un nouveau dépôt rouvre la page des traces, d'où le numéro. */
+  const [traces, setTraces] = useState<{ depot: number; resultats: Resultat[] }>({ depot: 0, resultats: [] });
   const [survol, setSurvol] = useState(false);
   const acces = useRequete("acces", () => base.lire("SELECT 1"));
   const secours =
@@ -72,6 +74,7 @@ export function App() {
     setSemaine(r === "Planning" ? detail : undefined);
     setSortie(null);
     setResultats([]);
+    setTraces((t) => ({ ...t, resultats: [] }));
   };
   const ouvrirSortie = (id: string) => {
     setRubrique("Sorties");
@@ -121,9 +124,17 @@ export function App() {
       setSurvol(false);
       const fichiers = [...(e.dataTransfer?.files ?? [])];
       if (fichiers.length === 0) return;
+      const sorties = fichiers.filter((f) => !estGpx(f));
+      const importees = await importerTraces(fichiers.filter(estGpx));
+      if (sorties.length === 0) {
+        setTraces((t) => ({ depot: t.depot + 1, resultats: importees }));
+        setRubrique("Courses");
+        return;
+      }
       setRubrique("Sorties");
       setSortie(null);
-      setResultats(await importerFichiers(fichiers));
+      // Avec des sorties dans le même dépôt, seules les traces illisibles se signalent ici.
+      setResultats([...(await importerFichiers(sorties)), ...importees.filter((r) => "erreur" in r)]);
     };
     window.addEventListener("dragover", survoler);
     window.addEventListener("dragleave", quitter);
@@ -167,7 +178,7 @@ export function App() {
           {rubrique === "Sorties" && (
             <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
           )}
-          {rubrique === "Courses" && <Courses jour={jour} />}
+          {rubrique === "Courses" && <Courses key={traces.depot} jour={jour} deposees={traces.resultats} />}
           {rubrique === "Moi" && <Moi jour={jour} />}
           {rubrique === "Recherche et aide" && (
             <Recherche
@@ -182,7 +193,7 @@ export function App() {
           {rubrique === "Réglages" && <Reglages jour={jour} premiere={pageReglages} />}
         </Garde>
       </main>
-      {survol && <div className="depot">Dépose tes fichiers FIT</div>}
+      {survol && <div className="depot">Dépose tes fichiers FIT ou GPX</div>}
     </div>
   );
 }

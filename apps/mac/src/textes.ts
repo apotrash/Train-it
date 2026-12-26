@@ -137,12 +137,45 @@ const ERREURS: Record<string, string> = {
   connexion_abandonnee: "Connexion abandonnée.",
   connexion_expiree: "Pas de réponse dans le navigateur depuis cinq minutes. Recommence quand tu veux.",
   service_injoignable: "Le service ne répond pas. Vérifie ta connexion Internet.",
+  altitudes_absentes: "L'IGN ne connaît aucune altitude sur cette trace. Elle est sans doute hors de France.",
+  chemin_introuvable:
+    "Aucun chemin ne relie ces points à cette difficulté. Déplace un point, choisis la ligne droite ou augmente la difficulté.",
+  parcours_incomplet: "Pose au moins deux points reliés avant d'enregistrer.",
+  moteur_en_panne: "Le moteur de tracé s'est arrêté. Réessaie, ou retélécharge-le dans Réglages, Cartes.",
+  telechargement_abandonne: "Téléchargement abandonné.",
+  telechargement_abime: "Le fichier reçu est incomplet ou différent de celui attendu. Rien n'a été installé.",
+  doublon: "Cet élément existe déjà.",
   claude_absent: "L'app Claude ne s'est pas ouverte. Installe-la depuis claude.com, puis recommence.",
   proposition_perimee: "Le planning a changé depuis cette proposition. Elle ne peut plus s'appliquer.",
   proposition_bloquee: "Un garde-fou bloque cette séance. Demande autre chose à Claude, ou compose-la dans Planning.",
   trousseau: "Le trousseau du Mac a refusé l'accès.",
 };
 export const SERVICES: Record<string, string> = { google_agenda: "Google Agenda" };
+export const DIFFICULTES: Record<string, string> = {
+  1: "T1, chemins faciles",
+  2: "T2, sentiers de montagne",
+  3: "T3, sentiers exigeants, parfois exposés",
+  4: "T4, sentiers raides, mains parfois utiles",
+  5: "T5, terrain alpin exigeant",
+  6: "T6, terrain alpin difficile",
+};
+/** Zones de 5 degrés qui couvrent la France métropolitaine. */
+export const ZONES_FRANCE: Record<string, string> = {
+  E0_N45: "Bassin parisien, Centre, Auvergne",
+  E5_N45: "Jura, Vosges, Alpes du Nord",
+  E5_N40: "Alpes du Sud, Provence, Corse",
+  E0_N40: "Pyrénées, Cévennes, Languedoc",
+  W5_N45: "Bretagne, Normandie, Vendée",
+  W5_N40: "Pays basque, Landes",
+};
+export const texteCarte = (nom: string) => ZONES_FRANCE[nom] ?? `Zone ${nom}`;
+export const ALTITUDES = {
+  fichier: "Altitudes du fichier reçu",
+  ign: "Altitudes de l'IGN",
+  aucune: "Aucune altitude dans cette trace",
+};
+export const texteManquantes = (part: number) =>
+  `L'IGN ne connaît pas l'altitude de ${Math.max(1, Math.round(part * 100))} % du parcours, sans doute hors de France. Le dénivelé y est moins sûr.`;
 export const texteErreur = (code: string) => ERREURS[code] ?? "Une erreur est survenue. Rien n'a été perdu.";
 
 export function texteAlerte(a: Alerte): string {
@@ -207,6 +240,7 @@ export const dateLongue = (jour: string) =>
 export const instant = (iso: string) =>
   new Date(iso).toLocaleString("fr-FR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 export const date = (jour: string) => `${dateLongue(jour)} ${jour.slice(0, 4)}`;
+export const megaoctets = (o: number) => `${nombre(o / 1e6)} Mo`;
 export const dollars = (v: number) => `${nombre(v, 2)} $`;
 export const A_COMPLETER = "à compléter";
 

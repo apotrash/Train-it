@@ -1,4 +1,4 @@
-/** Carte et courbes d'une sortie, avec un curseur commun. Chargé seulement quand une sortie s'ouvre. */
+/** Carte et courbes d'une sortie ou d'une trace, avec un curseur commun. Chargé seulement quand on en ouvre une. */
 import type { Mesures } from "@train-it/domaine";
 import { lire } from "@train-it/donnees";
 import { useEffect, useRef, useState } from "react";
@@ -80,7 +80,8 @@ const COURBES = [
   { nom: "FC (bpm)", colonne: "fc" },
 ] as const;
 
-function Courbes({ m, surPoint, ouverture }: { m: Mesures; surPoint: (i: number) => void; ouverture: number }) {
+type PropsCourbes = { m: Mesures; surPoint: (i: number) => void; ouverture?: number };
+export function Courbes({ m, surPoint, ouverture }: PropsCourbes) {
   const cadre = useRef<HTMLDivElement>(null);
   const pointer = useRef(surPoint);
   pointer.current = surPoint;
@@ -108,7 +109,8 @@ function Courbes({ m, surPoint, ouverture }: { m: Mesures; surPoint: (i: number)
           el,
         ),
     );
-    requestAnimationFrame(() => console.info(`Courbes affichées en ${Math.round(performance.now() - ouverture)} ms`));
+    if (ouverture !== undefined)
+      requestAnimationFrame(() => console.info(`Courbes affichées en ${Math.round(performance.now() - ouverture)} ms`));
     const taille = new ResizeObserver(() => {
       for (const g of graphes) g.setSize({ width: el.clientWidth, height: 160 });
     });

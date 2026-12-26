@@ -130,12 +130,14 @@ export const Repli = ({ titre, children }: Enfants & { titre: string }) => (
   </details>
 );
 
-export function Choix({ nom, libelle, valeur, options }: PropsChamp & { options: Record<string, string> }) {
+type PropsChoix = PropsChamp & { options: Record<string, string>; changer?: (v: string) => void };
+/** `changer` : pour un choix qui agit tout de suite, hors d'un formulaire. */
+export function Choix({ nom, libelle, valeur, options, changer }: PropsChoix) {
   const id = useId();
   return (
     <label className="champ" htmlFor={id}>
       {libelle}
-      <select id={id} name={nom} defaultValue={valeur ?? undefined}>
+      <select id={id} name={nom} defaultValue={valeur ?? undefined} onChange={(e) => changer?.(e.target.value)}>
         {Object.entries(options).map(([v, t]) => (
           <option key={v} value={v}>
             {t}
@@ -150,6 +152,14 @@ export const Case = ({ nom, libelle, cochee }: { nom: string; libelle: string; c
   <label className="ligne">
     <input type="checkbox" name={nom} defaultChecked={cochee ?? false} />
     {libelle}
+  </label>
+);
+
+/** `part` : de 0 à 1, ou `null` quand la fin n'est pas connue. */
+export const Progression = ({ libelle, part }: { libelle: string; part: number | null }) => (
+  <label className="champ">
+    {libelle}
+    <progress value={part ?? undefined} />
   </label>
 );
 
