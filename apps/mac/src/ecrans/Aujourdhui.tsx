@@ -10,7 +10,7 @@ import {
   resumeALire,
   seancesBloquees,
 } from "@train-it/donnees";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { moment } from "../systeme/moment.ts";
 import { base, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
@@ -26,6 +26,7 @@ import type { Aller } from "./Reglages.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
 import { Resume } from "./Resume.tsx";
 import { RetourApresAbsence } from "./RetourApresAbsence.tsx";
+import { SaisieSortie } from "./SaisieSortie.tsx";
 
 async function tableau(jour: Jour) {
   const [seances, etat, ressenti, courses, sorties, blocages, arrets, arret, resume] = await Promise.all([
@@ -82,7 +83,10 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
             {d.arret && <RetourApresAbsence a={d.arret} jour={jour} aller={aller} />}
             <Bloc titre="Séance du jour">
               {d.seances.length === 0 && <p>Pas de séance prévue aujourd'hui.</p>}
-              <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} jour={jour} ajustement={s.ajustement} />} />
+              <Liste
+                elements={d.seances}
+                rendu={(s) => <SeanceDuJour s={s} jour={jour} ajustement={s.ajustement} ouvrirSortie={ouvrirSortie} />}
+              />
             </Bloc>
             {d.blocages.map((b) => (
               <SeanceBloquee key={b.seance.id} b={b} />
@@ -142,7 +146,9 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
 
 const enBref = (s: Seance) => (s.etat === "annulee" ? `${s.titre} (repos)` : `${s.titre}, ${duree(s.duree_s)}`);
 
-function SeanceDuJour({ s, jour, ajustement }: { s: Seance; jour: Jour; ajustement: Ajustement | null }) {
+type PropsSeance = { s: Seance; jour: Jour; ajustement: Ajustement | null; ouvrirSortie: (id: string) => void };
+function SeanceDuJour({ s, jour, ajustement, ouvrirSortie }: PropsSeance) {
+  const [saisie, setSaisie] = useState(false);
   const etat = { prevue: "", faite: "Faite", manquee: "Manquée", annulee: "Annulée, repos" }[s.etat];
   return (
     <div className="pile serre">
@@ -154,6 +160,12 @@ function SeanceDuJour({ s, jour, ajustement }: { s: Seance; jour: Jour; ajusteme
       {s.etat === "prevue" && <Contenu blocs={s.blocs} />}
       {s.etat !== "annulee" && <Nutrition s={s} jour={jour} />}
       {etat && <p>{etat}</p>}
+      {s.etat === "prevue" && !saisie && (
+        <div>
+          <Bouton onClick={() => setSaisie(true)}>C'est fait</Bouton>
+        </div>
+      )}
+      {saisie && <SaisieSortie jour={jour} seance={s} fermer={() => setSaisie(false)} noter={ouvrirSortie} />}
       {ajustement && s.etat !== "faite" && (
         <>
           <Discret>

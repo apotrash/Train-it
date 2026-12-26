@@ -109,6 +109,7 @@ const ERREURS: Record<string, string> = {
   zones_incompletes: "Remplis les quatre limites de zone, ou laisse-les toutes vides.",
   zones_desordonnees: "Chaque limite de zone doit dépasser la précédente et rester sous ta FC maximale.",
   poids_invalide: "Le poids doit être entre 30 et 250 kg.",
+  sortie_a_venir: "Le jour de la sortie ne peut pas être dans le futur.",
   sans_bloc: "Il faut au moins une partie.",
   duree_bloc: "Chaque partie doit durer au moins une seconde, et la séance au moins une minute.",
   repetitions: "Une récupération demande au moins deux répétitions, et 100 au plus.",

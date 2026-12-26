@@ -174,7 +174,7 @@ export function App() {
         <Garde key={rubrique} secours={<Message>Cette page ne peut pas s'afficher.</Message>}>
           {rubrique === "Première ouverture" && <Accueil jour={jour} etape={etape} aller={aller} />}
           {rubrique === "Aujourd'hui" && <Aujourdhui jour={jour} ouvrirSortie={ouvrirSortie} aller={aller} />}
-          {rubrique === "Planning" && <Planning jour={jour} premiere={semaine} />}
+          {rubrique === "Planning" && <Planning jour={jour} premiere={semaine} ouvrirSortie={ouvrirSortie} />}
           {rubrique === "Sorties" && (
             <Sorties aujourdhui={jour} ouverte={sortie} ouvrir={setSortie} resultats={resultats} noter={setResultats} />
           )}

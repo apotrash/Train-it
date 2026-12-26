@@ -288,6 +288,15 @@ const DELAIS_J: Record<Exclude<NatureRappel, "inscription">, number> = {
 };
 export type Rappel = { nature: NatureRappel; jour: Jour | null; fait: boolean };
 
+const PREVENIR_OUVERTURE_J = 7;
+/** L'ouverture des inscriptions, d'une semaine avant jusqu'à la clôture, tant que la personne n'est pas inscrite. */
+export function ouverture(c: Course, jour: Jour): "bientot" | "ouverte" | null {
+  const { inscription_debut: debut, inscription_fin: fin } = c;
+  if (!debut || c.rappels_faits.includes("inscription") || (fin ?? c.jour) < jour) return null;
+  if (debut <= jour) return "ouverte";
+  return joursEntre(jour, debut) <= PREVENIR_OUVERTURE_J ? "bientot" : null;
+}
+
 /** Suit la date de la course. L'inscription n'a pas de date tant que sa clôture est inconnue. */
 export function rappels(c: Course): Rappel[] {
   const r = (nature: NatureRappel, jour: Jour | null) => ({ nature, jour, fait: c.rappels_faits.includes(nature) });

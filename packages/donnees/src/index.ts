@@ -9,6 +9,7 @@ export * from "./modeles.ts";
 export * from "./nutrition.ts";
 export * from "./pause.ts";
 export * from "./profil.ts";
+export * from "./saisie.ts";
 export * from "./saison.ts";
 export * from "./semaine.ts";
 export * from "./traces.ts";

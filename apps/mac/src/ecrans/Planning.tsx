@@ -20,6 +20,7 @@ import {
   preparerSemaine,
   retablir,
   seancesBloquees,
+  semaineAOuvrir,
   supprimer,
 } from "@train-it/donnees";
 import { type ReactNode, useState } from "react";
@@ -48,6 +49,7 @@ import { Disponibilites, enMinutes } from "./Disponibilites.tsx";
 import { Contenu, EditeurSeance } from "./EditeurSeance.tsx";
 import { Nutrition } from "./Nutrition.tsx";
 import { EnPause, MettreEnPause } from "./Pause.tsx";
+import { SaisieSortie } from "./SaisieSortie.tsx";
 import { Saison } from "./Saison.tsx";
 
 const ETATS_SEANCE = { prevue: "", faite: "Faite", manquee: "Manquée", annulee: "Annulée" };
@@ -69,10 +71,18 @@ async function planning(semaine: Jour) {
 
 const VUES = ["Semaine", "Saison", "Changements"] as const;
 
-export function Planning({ jour, premiere = jour }: { jour: Jour; premiere?: Jour }) {
+type Props = { jour: Jour; premiere?: Jour; ouvrirSortie: (id: string) => void };
+export function Planning({ jour, premiere, ouvrirSortie }: Props) {
+  const r = useRequete("planning:ouverture", async () => premiere ?? (await semaineAOuvrir(base, jour)));
   const [vue, setVue] = useState<(typeof VUES)[number]>("Semaine");
   const onglets = <Onglets noms={VUES} actuel={vue} choisir={setVue} />;
-  if (vue === "Semaine") return <VueSemaine jour={jour} premiere={premiere} onglets={onglets} />;
+  if (vue === "Semaine") {
+    return (
+      <Selon de={r}>
+        {(p) => <VueSemaine jour={jour} premiere={p} onglets={onglets} ouvrirSortie={ouvrirSortie} />}
+      </Selon>
+    );
+  }
   return (
     <Page titre="Planning">
       {onglets}
@@ -81,14 +91,15 @@ export function Planning({ jour, premiere = jour }: { jour: Jour; premiere?: Jou
   );
 }
 
-type PropsSemaine = { jour: Jour; premiere: Jour; onglets: ReactNode };
-function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
+type PropsSemaine = { jour: Jour; premiere: Jour; onglets: ReactNode; ouvrirSortie: (id: string) => void };
+function VueSemaine({ jour, premiere, onglets, ouvrirSortie }: PropsSemaine) {
   const [semaine, setSemaine] = useState(lundi(premiere));
   const [ajout, setAjout] = useState(false);
   const [reglage, setReglage] = useState(false);
   const [arret, setArret] = useState(false);
   const [edition, setEdition] = useState<Seance | null>(null);
   const [retouche, setRetouche] = useState<Seance | null>(null);
+  const [faite, setFaite] = useState<Seance | null>(null);
   const [supprimee, setSupprimee] = useState<Seance | null>(null);
   const [proposition, setProposition] = useState<Proposition | null>(null);
   const [alertes, setAlertes] = useState<Alerte[]>([]);
@@ -159,6 +170,9 @@ function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
         <EditeurSeance key={retouche.id} jour={retouche.jour} seance={retouche} fermer={() => setRetouche(null)} />
       )}
       {edition && <Deplacement key={edition.id} s={edition} jour={jour} fermer={() => setEdition(null)} />}
+      {faite && (
+        <SaisieSortie key={faite.id} jour={jour} seance={faite} fermer={() => setFaite(null)} noter={ouvrirSortie} />
+      )}
       {supprimee && (
         <Ligne>
           <p>{supprimee.titre} supprimée.</p>
@@ -219,6 +233,9 @@ function VueSemaine({ jour, premiere, onglets }: PropsSemaine) {
                               <Repli titre="Contenu">
                                 <Contenu blocs={s.blocs} />
                               </Repli>
+                            )}
+                            {(s.etat === "prevue" || s.etat === "manquee") && s.jour <= jour && (
+                              <Bouton onClick={() => setFaite(s)}>C'est fait</Bouton>
                             )}
                             {s.etat === "prevue" && (
                               <>

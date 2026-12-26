@@ -6,6 +6,7 @@ import {
   controler,
   type Lecture,
   lireGpx,
+  ouverture,
   rappels,
   relectureDue,
   sourcesApresSaisie,
@@ -193,4 +194,13 @@ describe("trace GPX", () => {
     expect(lireGpx("<html></html>")).toBeNull();
     expect(lireGpx('<trkpt lat="999" lon="0"/><trkpt lat="1" lon="0"/>')).toBeNull();
   });
+});
+
+it("l'ouverture des inscriptions s'annonce une semaine avant, jusqu'à l'inscription", () => {
+  const c = course({ jour: "2030-10-20", inscription_debut: "2030-01-18", inscription_fin: null });
+  expect(ouverture(c, "2030-01-10")).toBeNull();
+  expect(ouverture(c, "2030-01-11")).toBe("bientot");
+  expect(ouverture(c, "2030-01-18")).toBe("ouverte");
+  expect(ouverture({ ...c, rappels_faits: ["inscription"] }, "2030-01-18")).toBeNull();
+  expect(ouverture({ ...c, inscription_fin: "2030-01-20" }, "2030-01-21")).toBeNull();
 });

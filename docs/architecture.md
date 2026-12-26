@@ -42,6 +42,10 @@
 - Les calendriers de courses sont bloqués (`CALENDRIERS`) : leurs conditions interdisent la collecte ou n'ont pas été vérifiées.
 - Changer de modèle : `MODELE` et les prix juste en dessous, dans `ia/mod.rs`.
 
+## Sorties notées à la main
+
+`saisie.ts` : sans montre, « C'est fait » crée une sortie sans mesures, dont la clé commence par `saisie:`. Elle compte comme les autres dans le plan. Quand une sortie de montre arrive le même jour, avec une activité et une durée proches, `importerSortie` complète la même ligne : ressenti et séance restent liés. Toute nouvelle source de sorties doit passer par `importerSortie`.
+
 ## Traces et itinéraires
 
 - **Une trace est un fichier GPX d'origine et une ligne dans `traces`.** Un parcours dessiné garde en plus ses points de passage : il reste modifiable. La même trace importée deux fois ne compte qu'une fois.

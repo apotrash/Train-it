@@ -1,5 +1,5 @@
 import { chargeSeance, type Jour, type Sortie } from "@train-it/domaine";
-import { enregistrerSortie, glucidesDe, lire } from "@train-it/donnees";
+import { enregistrerSortie, estSaisie, glucidesDe, lire, retirerSaisie } from "@train-it/donnees";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Garde } from "../systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "../systeme/importer.ts";
@@ -9,6 +9,7 @@ import { allure, dateLongue, duree, km, metres, ou, SPORTS } from "../textes.ts"
 import { Bloc, Bouton, Discret, Donnees, Lien, Ligne, Liste, Message, Page, Selon } from "../ui/index.tsx";
 import { BilanImport } from "./BilanImport.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
+import { SaisieSortie } from "./SaisieSortie.tsx";
 
 const Trace = lazy(() => import("./Trace.tsx"));
 
@@ -22,10 +23,11 @@ type Props = {
 
 export function Sorties({ aujourdhui, ouverte, ouvrir, resultats, noter }: Props) {
   if (ouverte) return <Detail key={ouverte} aujourdhui={aujourdhui} id={ouverte} retour={() => ouvrir(null)} />;
-  return <Toutes ouvrir={ouvrir} resultats={resultats} noter={noter} />;
+  return <Toutes aujourdhui={aujourdhui} ouvrir={ouvrir} resultats={resultats} noter={noter} />;
 }
 
-function Toutes({ ouvrir, resultats, noter }: Omit<Props, "ouverte" | "aujourdhui">) {
+function Toutes({ aujourdhui, ouvrir, resultats, noter }: Omit<Props, "ouverte">) {
+  const [saisie, setSaisie] = useState(false);
   const r = useRequete("sorties", () => lire.sorties(base));
   const champ = useRef<HTMLInputElement>(null);
   const importer = async () => {
@@ -37,15 +39,22 @@ function Toutes({ ouvrir, resultats, noter }: Omit<Props, "ouverte" | "aujourdhu
     <Page
       titre="Sorties"
       action={
-        <Bouton principal onClick={() => champ.current?.click()}>
-          Importer des fichiers FIT
-        </Bouton>
+        <Ligne>
+          <Bouton onClick={() => setSaisie(true)}>Noter une sortie</Bouton>
+          <Bouton principal onClick={() => champ.current?.click()}>
+            Importer des fichiers FIT
+          </Bouton>
+        </Ligne>
       }
     >
       <input ref={champ} type="file" accept=".fit" multiple hidden onChange={importer} />
+      {saisie && <SaisieSortie jour={aujourdhui} fermer={() => setSaisie(false)} noter={ouvrir} />}
       <BilanImport resultats={resultats} quoi="sortie" />
       <Bloc>
-        <Selon de={r} vide={<p>Aucune sortie. Dépose un fichier FIT dans la fenêtre pour commencer.</p>}>
+        <Selon
+          de={r}
+          vide={<p>Aucune sortie. Note la première à la main, ou dépose un fichier FIT dans la fenêtre.</p>}
+        >
           {(sorties) => (
             <Liste
               elements={sorties}
@@ -78,6 +87,8 @@ async function detail(id: string) {
 
 function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; retour: () => void }) {
   const r = useRequete(`sortie:${id}`, () => detail(id));
+  const [correction, setCorrection] = useState(false);
+  const [retrait, setRetrait] = useState(false);
   const [ouverture] = useState(() => performance.now());
   return (
     <Selon
@@ -90,39 +101,29 @@ function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; reto
             titre={`${d.s.titre ?? SPORTS[d.s.sport]}, ${dateLongue(d.s.jour)}`}
             action={<Bouton onClick={retour}>Toutes les sorties</Bouton>}
           >
-            <Bloc titre="Donné par la montre">
-              <Donnees valeurs={totaux(d.s)} />
-            </Bloc>
-            <Bloc titre="Calculé par Train-it">
-              <Donnees
-                valeurs={[
-                  ["Dénivelé positif", ou(d.i.denivele, (v) => metres(v.positif_m))],
-                  ["Dénivelé négatif", ou(d.i.denivele, (v) => metres(v.negatif_m))],
-                  ["Allure ajustée à la pente", ou(d.i.allure_ajustee, allure)],
-                  [
-                    "Vitesse ascensionnelle",
-                    d.i.vitesse_ascensionnelle
-                      ? `${metres(d.i.vitesse_ascensionnelle)} par heure`
-                      : "Pas de montée de 50 m",
-                  ],
-                  [
-                    "Dérive cardiaque",
-                    d.i.derive_cardiaque == null
-                      ? "Sortie facile de 45 min requise"
-                      : `${d.i.derive_cardiaque.toFixed(1).replace(".", ",")} %`,
-                  ],
-                  ["Charge", chargeSeance(d.r?.effort ?? null, d.s.duree_s)?.toFixed(0) ?? "Effort à noter"],
-                ]}
-              />
-              {!!d.i.aberrants && (
-                <Discret>{d.i.aberrants} mesures impossibles ont été écartées des calculs, sans être effacées.</Discret>
-              )}
-            </Bloc>
-            <Garde secours={<Message>La carte et les courbes ne peuvent pas s'afficher.</Message>}>
-              <Suspense fallback={<Discret>Chargement</Discret>}>
-                <Trace id={id} ouverture={ouverture} />
-              </Suspense>
-            </Garde>
+            {correction ? (
+              <SaisieSortie jour={aujourdhui} sortie={d.s} fermer={() => setCorrection(false)} />
+            ) : (
+              <Bloc titre={estSaisie(d.s) ? "Noté par toi" : "Donné par la montre"}>
+                <Donnees valeurs={estSaisie(d.s) ? totaux(d.s).slice(0, 3) : totaux(d.s)} />
+                {estSaisie(d.s) && (
+                  <Ligne>
+                    <Bouton onClick={() => setCorrection(true)}>Corriger</Bouton>
+                    {retrait ? (
+                      <>
+                        <Bouton onClick={() => retirerSaisie(base, d.s, aujourdhui).then(retour)}>
+                          Confirmer la suppression
+                        </Bouton>
+                        <Bouton onClick={() => setRetrait(false)}>Garder la sortie</Bouton>
+                      </>
+                    ) : (
+                      <Bouton onClick={() => setRetrait(true)}>Supprimer la sortie</Bouton>
+                    )}
+                  </Ligne>
+                )}
+              </Bloc>
+            )}
+            {!estSaisie(d.s) && <Mesuree d={d} id={id} ouverture={ouverture} />}
             <Bloc titre="Ressenti">
               <FormulaireRessenti
                 key={JSON.stringify([d.r, d.glucides])}
@@ -142,6 +143,43 @@ function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; reto
         )
       }
     </Selon>
+  );
+}
+
+type Detaillee = NonNullable<Awaited<ReturnType<typeof detail>>>;
+/** Ce que seules les mesures de la montre permettent : calculs, carte et courbes. */
+function Mesuree({ d, id, ouverture }: { d: Detaillee; id: string; ouverture: number }) {
+  return (
+    <>
+      <Bloc titre="Calculé par Train-it">
+        <Donnees
+          valeurs={[
+            ["Dénivelé positif", ou(d.i.denivele, (v) => metres(v.positif_m))],
+            ["Dénivelé négatif", ou(d.i.denivele, (v) => metres(v.negatif_m))],
+            ["Allure ajustée à la pente", ou(d.i.allure_ajustee, allure)],
+            [
+              "Vitesse ascensionnelle",
+              d.i.vitesse_ascensionnelle ? `${metres(d.i.vitesse_ascensionnelle)} par heure` : "Pas de montée de 50 m",
+            ],
+            [
+              "Dérive cardiaque",
+              d.i.derive_cardiaque == null
+                ? "Sortie facile de 45 min requise"
+                : `${d.i.derive_cardiaque.toFixed(1).replace(".", ",")} %`,
+            ],
+            ["Charge", chargeSeance(d.r?.effort ?? null, d.s.duree_s)?.toFixed(0) ?? "Effort à noter"],
+          ]}
+        />
+        {!!d.i.aberrants && (
+          <Discret>{d.i.aberrants} mesures impossibles ont été écartées des calculs, sans être effacées.</Discret>
+        )}
+      </Bloc>
+      <Garde secours={<Message>La carte et les courbes ne peuvent pas s'afficher.</Message>}>
+        <Suspense fallback={<Discret>Chargement</Discret>}>
+          <Trace id={id} ouverture={ouverture} />
+        </Suspense>
+      </Garde>
+    </>
   );
 }
 

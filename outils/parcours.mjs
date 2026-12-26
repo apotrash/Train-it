@@ -241,7 +241,13 @@ try {
   await voir("Nouvelle course");
   await cliquer("Ajouter un point de passage");
   await voir("Lieu de passage");
-  await remplir({ nom: "Trail fictif", jour: jour(200), distance: 50, site: "https://trail.test" });
+  await remplir({
+    nom: "Trail fictif",
+    jour: jour(200),
+    distance: 50,
+    inscription_debut: jour(3),
+    site: "https://trail.test",
+  });
   await remplir({ passage_km_0: 18, passage_nom_0: "Col du Test", passage_barriere_0: "11h00", materiel: "Gobelet" });
   await cliquer("Enregistrer");
   await voir("dans 200 jours");
@@ -256,6 +262,7 @@ try {
   etape("course saisie à la main, trace GPX ajoutée, décompte affiché");
 
   await cliquer("Planning");
+  await cliquer("Cette semaine");
   await cliquer("Ajouter une séance");
   await voir("Avec ta clé Claude, une phrase suffit");
   await cliquer("Côtes");
@@ -331,6 +338,7 @@ try {
   await cliquer("Continuer dans le navigateur");
   await voir("Google Agenda : heures lues");
   await cliquer("Planning");
+  await cliquer("Cette semaine");
   await cliquer("Semaine suivante");
   await voir("Occupé, 00 h 00 à 00 h 00");
   await capture("3-planning-occupe");
@@ -345,6 +353,7 @@ try {
   await cliquer("Déconnecter");
   await voir("Google Agenda : pas connecté.");
   await cliquer("Planning");
+  await cliquer("Cette semaine");
   await cliquer("Semaine suivante");
   await voir("Sortie longue");
   exiger(
@@ -363,6 +372,7 @@ try {
   await cliquer("Revenir à la séance d'origine");
   await voir("Côtes, 1 h 00");
   await voir("Tes données n'ont pas encore de sauvegarde");
+  await voir("Trail fictif : les inscriptions ouvrent");
   await cliquer("Planning");
   await cliquer("Changements");
   await voir("Côtes, 1 h 00 devient Endurance facile, 40 min.");
@@ -375,6 +385,19 @@ try {
   await cliquer("Tes données n'ont pas encore de sauvegarde");
   await voir("Sauvegarde chiffrée");
   etape("douleur légère : séance allégée, raison visible, retour en arrière, trace gardée ; saison et points à voir");
+
+  await cliquer("Aujourd'hui");
+  await cliquer("C'est fait");
+  await voir("La distance sert à faire progresser");
+  await capture("5-noter");
+  await remplir({ distance: 9.5 });
+  await cliquer("Enregistrer la sortie");
+  await voir("Noté par toi");
+  await voir("Effort, de 1 à 10");
+  await capture("5-sortie-notee");
+  await cliquer("Aujourd'hui");
+  await voir("Faite");
+  etape("séance notée à la main, sans montre");
 
   const debut = new Date(Date.now() - 3 * 3_600_000);
   const fit = fabriquerFit({
@@ -389,6 +412,10 @@ try {
   await voir("1 sortie était déjà là.");
   await deposer("faux.fit", new TextEncoder().encode("pas un fichier de montre"));
   await voir("n'est pas au format FIT");
+  exiger(
+    (await js("return document.querySelectorAll('.liste .lien').length")) === 1,
+    "Le fichier de la montre doit compléter la sortie notée, pas en ajouter une.",
+  );
   etape("import par dépôt, doublon et fichier faux reconnus");
 
   const t = Date.now();
@@ -478,6 +505,7 @@ try {
   etape("profil facultatif, zones contrôlées, réponses retrouvées");
 
   await cliquer("Planning");
+  await cliquer("Cette semaine");
   await cliquer("Semaine suivante");
   await cliquer("Mettre le plan en pause");
   await cliquer("Mettre en pause");
@@ -639,6 +667,7 @@ try {
   await cliquer("Noter mon poids");
   await voir("70,0 kg, pesée du");
   await cliquer("Planning");
+  await cliquer("Cette semaine");
   await cliquer("Semaine suivante");
   await voir("Manger et boire");
   await js("for (const d of document.querySelectorAll('.carte-seance details')) d.open = true");
