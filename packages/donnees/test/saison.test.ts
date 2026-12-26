@@ -23,6 +23,7 @@ async function saison(cadre: Partial<Cadre>, km_h = 9.2, vides: number[] = []): 
     "plan.cadre": { ...CADRE_NEUTRE, ...cadre },
     "plan.niveau": {
       jour: ajouterJours(DEPART, -2),
+      sorties_semaine: 3,
       plus_longue_m: 15_000,
       habituelle_m: 10_000,
       habituelle_s: Math.round(36_000 / km_h),
@@ -65,10 +66,11 @@ describe("une saison entière", () => {
       else if (x.type !== "longue") expect(x.duree_s).toBeLessThanOrEqual(repere("dure_max_min") * 60);
     }
     // Rien n'est retiré du plan pour faire de la place, et la sortie longue reste la plus longue.
-    for (const x of s.slice(0, -1)) {
-      expect(x).toHaveLength(sorties);
+    s.slice(0, -1).forEach((x, i) => {
+      // Trois sorties au départ, puis une de plus toutes les trois semaines tenues.
+      expect(x).toHaveLength(Math.min(sorties, 3 + Math.floor(i / 3)));
       expect(plusGrande(x, "longue")).toBeGreaterThan(plusGrande(x, "endurance"));
-    }
+    });
   });
 
   it("des semaines sans courir arrêtent la progression", async () => {
