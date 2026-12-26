@@ -305,3 +305,37 @@ describe("séance composée", () => {
     expect(lireDictee({ ...d, blocs: [{ ...facile, effort_max: 12 }] })).toBeNull();
   });
 });
+
+describe("nombre de sorties", () => {
+  const voulu = { ...cadre, sorties: 5 };
+  const base = contexte().niveau!;
+  const nombre = (o: Partial<Contexte>) => semaine(o).seances.filter((s) => s.type !== "renforcement").length;
+  /** `n` sorties dans chacune des semaines passées, de la plus récente à la plus ancienne. */
+  const passe = (...n: number[]) =>
+    n.flatMap((k, i) => Array.from({ length: k }, (_, j) => course(ajouterJours(LUNDI, -7 * (i + 1) + j), 10)));
+
+  it("part du nombre actuel, pas du nombre souhaité, et le dit", () => {
+    const o = { cadre: voulu, niveau: { ...base, sorties_semaine: 3 } };
+    expect(nombre(o)).toBe(3);
+    expect(semaine(o).explications).toContainEqual({ sujet: "sorties", prevues: 3, voulues: 5 });
+    expect(nombre({ ...o, niveau: { ...base, sorties_semaine: 2 } })).toBe(2);
+    expect(nombre({ ...o, niveau: { ...base, sorties_semaine: 6 } })).toBe(5);
+  });
+
+  it("reste à trois quand le nombre actuel n'est pas connu", () => {
+    expect(nombre({ cadre: voulu })).toBe(3);
+  });
+
+  it("ne dépasse jamais le nombre souhaité", () => {
+    expect(nombre({ sorties: passe(5, 5, 5), niveau: { ...base, sorties_semaine: 5 } })).toBe(3);
+    expect(semaine().explications.some((e) => e.sujet === "sorties")).toBe(false);
+  });
+
+  it("ajoute une sortie après trois semaines tenues, et une course ne fait pas tout recommencer", () => {
+    const o = { cadre: voulu, niveau: { ...base, sorties_semaine: 3 } };
+    expect(nombre({ ...o, sorties: passe(3, 3) })).toBe(3);
+    expect(nombre({ ...o, sorties: passe(3, 3, 3) })).toBe(4);
+    expect(nombre({ ...o, sorties: passe(4, 3, 3, 3) })).toBe(4);
+    expect(nombre({ ...o, sorties: passe(2, 2, 5, 5, 5) })).toBe(5);
+  });
+});

@@ -197,6 +197,27 @@
     "lu_le": "2026-12-25",
     "solidite": "prudence"
   },
+  "facile_semaines_regulieres": {
+    "valeur": 3,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Semaines avec au moins deux sorties, sur les quatre dernières, avant d'allonger la sortie facile."
+  },
+  "facile_max_min": {
+    "valeur": 90,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Au-delà, la fatigue mord sur la sortie longue. Choix de départ, à ajuster."
+  },
+  "dure_max_min": {
+    "valeur": 75,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Durée totale d'une séance dure, échauffement compris."
+  },
   "repetitions_cotes": {
     "valeur": 6,
     "source": null,
@@ -258,5 +279,19 @@
     "lu_le": "2026-12-25",
     "solidite": "prudence",
     "note": "Part du volume habituel, sans séance dure."
+  },
+  "sorties_fenetre_semaines": {
+    "valeur": 6,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Semaines regardées pour connaître le nombre de sorties tenu. Une course et la semaine qui suit ne l'effacent pas."
+  },
+  "sorties_semaines_tenues": {
+    "valeur": 3,
+    "source": null,
+    "lu_le": "2026-12-26",
+    "solidite": "prudence",
+    "note": "Semaines au même nombre de sorties avant d'en ajouter une."
   }
 }

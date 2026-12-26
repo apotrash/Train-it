@@ -308,7 +308,7 @@ try {
   await cliquer("Semaine suivante");
   await cliquer("Proposer la semaine");
   await voir("Au plus tôt");
-  await remplir({ plus_longue: 15, habituelle: 10, habituelle_duree: 65 });
+  await remplir({ sorties_actuelles: 3, plus_longue: 15, habituelle: 10, habituelle_duree: 65 });
   await cliquer("Enregistrer");
   while (await js("return !!document.querySelector('[name=habituelle]')")) await attendre(50);
   await cliquer("Proposer la semaine");
