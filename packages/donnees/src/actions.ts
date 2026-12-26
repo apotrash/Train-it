@@ -103,9 +103,9 @@ export async function enregistrerSeance(b: Base, champs: Partial<NouvelleSeance>
   return (await b.ecrire([{ action: "enregistrer", table: "seances", ...(id ? { id } : {}), champs }]))[0]!;
 }
 
-export const supprimer = (b: Base, table: "seances" | "courses" | "sorties", id: string) =>
+export const supprimer = (b: Base, table: "seances" | "courses" | "sorties" | "pesees", id: string) =>
   b.ecrire([{ action: "supprimer", table, id }]);
-export const retablir = (b: Base, table: "seances" | "courses" | "sorties", id: string) =>
+export const retablir = (b: Base, table: "seances" | "courses" | "sorties" | "pesees", id: string) =>
   b.ecrire([{ action: "retablir", table, id }]);
 
 export type NouvelleCourse = Pick<Course, "nom" | "jour" | "role"> & Partial<Omit<Course, "id">>;

@@ -1,5 +1,5 @@
 import { chargeSeance, type Jour, type Sortie } from "@train-it/domaine";
-import { enregistrerSortie, lire } from "@train-it/donnees";
+import { enregistrerSortie, glucidesDe, lire } from "@train-it/donnees";
 import { lazy, Suspense, useRef, useState } from "react";
 import { Garde } from "../systeme/Garde.tsx";
 import { importerFichiers, type Resultat } from "../systeme/importer.ts";
@@ -79,12 +79,13 @@ function Bilan({ resultats }: { resultats: Resultat[] }) {
 }
 
 async function detail(id: string) {
-  const [s, i, r] = await Promise.all([
+  const [s, i, r, glucides] = await Promise.all([
     lire.sortie(base, id),
     lire.indicateurs(base, id),
     lire.ressentiSortie(base, id),
+    glucidesDe(base, id),
   ]);
-  return s && { s, i, r };
+  return s && { s, i, r, glucides };
 }
 
 function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; retour: () => void }) {
@@ -136,11 +137,12 @@ function Detail({ aujourdhui, id, retour }: { aujourdhui: Jour; id: string; reto
             </Garde>
             <Bloc titre="Ressenti">
               <FormulaireRessenti
-                key={JSON.stringify(d.r)}
+                key={JSON.stringify([d.r, d.glucides])}
                 aujourdhui={aujourdhui}
                 jour={d.s.jour}
                 sortie={id}
                 actuel={d.r}
+                glucides={d.glucides}
               />
             </Bloc>
             <Ligne>

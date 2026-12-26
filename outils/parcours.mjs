@@ -486,6 +486,17 @@ try {
   await cliquer("Moi");
   await voir("Mollet : 1 jour, jusqu'à 2 sur 10.");
   await capture("6-prevention");
+  await remplir({ poids: 70 });
+  await cliquer("Noter mon poids");
+  await voir("70,0 kg, pesée du");
+  await cliquer("Planning");
+  await cliquer("Semaine suivante");
+  await voir("Manger et boire");
+  await js("for (const d of document.querySelectorAll('.carte-seance details')) d.open = true");
+  await voir("Pendant : eau selon ta soif.");
+  await voir("Calculé pour 70 kg");
+  await capture("3-nutrition");
+  etape("poids noté, consignes de nutrition calculées pour chaque séance");
   etape("résumé du dimanche lu une fois, douleur suivie par zone");
 
   await fermer();

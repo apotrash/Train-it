@@ -1,5 +1,5 @@
 import { type Jour, type Ressenti, ZONES_DOULEUR } from "@train-it/domaine";
-import { noterRessenti } from "@train-it/donnees";
+import { noterGlucides, noterRessenti } from "@train-it/donnees";
 import { base } from "../systeme/pont.ts";
 import { Case, Champ, Choix, Formulaire, Ligne } from "../ui/index.tsx";
 
@@ -12,11 +12,12 @@ const note = (f: FormData, nom: string) => {
 const texte = (f: FormData, nom: string) => String(f.get(nom) ?? "").trim() || null;
 
 /** Un champ laissé vide reste vide : une journée sans saisie ne casse rien. */
-type Props = { aujourdhui: Jour; jour: Jour; sortie: string | null; actuel: Ressenti | null };
-export function FormulaireRessenti({ aujourdhui, jour, sortie, actuel }: Props) {
+type Props = { aujourdhui: Jour; jour: Jour; sortie: string | null; actuel: Ressenti | null; glucides?: number | null };
+export function FormulaireRessenti({ aujourdhui, jour, sortie, actuel, glucides }: Props) {
   const apres = sortie !== null;
-  const envoyer = (f: FormData) =>
-    noterRessenti(
+  const envoyer = async (f: FormData) => {
+    if (sortie) await noterGlucides(base, sortie, note(f, "glucides"));
+    await noterRessenti(
       base,
       aujourdhui,
       { jour, sortie_id: sortie },
@@ -35,6 +36,7 @@ export function FormulaireRessenti({ aujourdhui, jour, sortie, actuel }: Props) 
         signe_alarme: f.has("signe_alarme"),
       },
     );
+  };
   const echelle = (
     nom: "effort" | "jambes" | "moral" | "digestion" | "fatigue" | "douleur",
     libelle: string,
@@ -49,6 +51,14 @@ export function FormulaireRessenti({ aujourdhui, jour, sortie, actuel }: Props) 
             {echelle("jambes", "Jambes lourdes, de 0 à 10")}
             {echelle("moral", "Moral, de 0 à 10")}
             {echelle("digestion", "Troubles digestifs, de 0 à 10")}
+            <Champ
+              nom="glucides"
+              libelle="Glucides pris pendant, en g au total (facultatif)"
+              type="number"
+              min={0}
+              max={2000}
+              valeur={glucides}
+            />
           </>
         ) : (
           echelle("fatigue", "Fatigue, de 0 à 10")

@@ -18,6 +18,7 @@ import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES } from "../
 import { Bloc, Bouton, Discret, Liste, Message, Page, Selon } from "../ui/index.tsx";
 import { AVoir } from "./AVoir.tsx";
 import { Contenu } from "./EditeurSeance.tsx";
+import { Nutrition } from "./Nutrition.tsx";
 import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
 import type { Aller } from "./Reglages.tsx";
@@ -80,7 +81,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
             {d.arret && <RetourApresAbsence a={d.arret} jour={jour} aller={aller} />}
             <Bloc titre="Séance du jour">
               {d.seances.length === 0 && <p>Pas de séance prévue aujourd'hui.</p>}
-              <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} ajustement={s.ajustement} />} />
+              <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} jour={jour} ajustement={s.ajustement} />} />
             </Bloc>
             {d.blocages.map((b) => (
               <SeanceBloquee key={b.seance.id} b={b} />
@@ -139,7 +140,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
 
 const enBref = (s: Seance) => (s.etat === "annulee" ? `${s.titre} (repos)` : `${s.titre}, ${duree(s.duree_s)}`);
 
-function SeanceDuJour({ s, ajustement }: { s: Seance; ajustement: Ajustement | null }) {
+function SeanceDuJour({ s, jour, ajustement }: { s: Seance; jour: Jour; ajustement: Ajustement | null }) {
   const etat = { prevue: "", faite: "Faite", manquee: "Manquée", annulee: "Annulée, repos" }[s.etat];
   return (
     <div className="pile serre">
@@ -149,6 +150,7 @@ function SeanceDuJour({ s, ajustement }: { s: Seance; ajustement: Ajustement | n
         {s.debut_utc && `, à ${heure(s.debut_utc)}`}
       </p>
       {s.etat === "prevue" && <Contenu blocs={s.blocs} />}
+      {s.etat !== "annulee" && <Nutrition s={s} jour={jour} />}
       {etat && <p>{etat}</p>}
       {ajustement && s.etat !== "faite" && (
         <>

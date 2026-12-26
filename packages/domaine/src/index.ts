@@ -4,6 +4,7 @@ export * from "./creneaux.ts";
 export * from "./etat.ts";
 export * from "./gpx.ts";
 export * from "./indicateurs.ts";
+export * from "./nutrition.ts";
 export * from "./plan.ts";
 export * from "./reperes.ts";
 export * from "./reprise.ts";
