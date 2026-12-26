@@ -265,6 +265,8 @@ describe("semaine", () => {
     expect(await preparerSemaine(b, LUNDI, m)).toBeNull();
     await regler(b, "plan.cadre", CADRE_NEUTRE);
     await regler(b, "plan.niveau", { jour: LUNDI, plus_longue_m: 15000, habituelle_m: 10000, habituelle_s: 3900 });
+    // Une semaine plus tôt : la semaine de calage a ses propres essais.
+    await regler(b, "plan.depart", ajouterJours(LUNDI, -7));
   });
 
   it("n'enregistre rien avant l'accord, puis remplace sans doubler", async () => {
@@ -273,7 +275,6 @@ describe("semaine", () => {
     await garder();
     const avant = await semaine();
     expect(avant.map((s) => s.type)).toContain("longue");
-    expect(await lire.reglage(b, "plan.depart", null)).toBe(LUNDI);
     await garder();
     const sansId = (l: Seance[]) => l.map(({ id: _, ...s }) => s);
     expect(sansId(await semaine())).toEqual(sansId(avant));
@@ -454,15 +455,25 @@ describe("saison et changements", () => {
 
 describe("première ouverture", () => {
   it("se reprend à la même étape, puis ne revient plus", async () => {
-    expect(await etapeAccueil(b)).toBe(0);
-    await allerAEtape(b, 3);
+    expect(await etapeAccueil(b)).toBe("bienvenue");
+    await allerAEtape(b, "sante");
     await seance();
-    expect(await etapeAccueil(b)).toBe(3);
+    expect(await etapeAccueil(b)).toBe("sante");
     await finirAccueil(b);
     expect(await etapeAccueil(b)).toBeNull();
   });
   it("ne s'impose pas à une base qui a déjà servi", async () => {
     await seance();
+    expect(await etapeAccueil(b)).toBeNull();
+  });
+  it("reprend l'ancien guide, laissé en route, sans reposer une question déjà répondue", async () => {
+    await regler(b, "accueil.etape", 2);
+    expect(await etapeAccueil(b)).toBe("bienvenue");
+    await enregistrerCourse(b, { nom: "Trail fictif", jour: "2030-09-01", role: "principale" });
+    expect(await etapeAccueil(b)).toBe("niveau");
+    await regler(b, "plan.cadre", CADRE_NEUTRE);
+    expect(await etapeAccueil(b)).toBe("sante");
+    await regler(b, "plan.depart", "2030-03-04");
     expect(await etapeAccueil(b)).toBeNull();
   });
 });

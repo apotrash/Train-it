@@ -3,6 +3,7 @@ import {
   type Ajustement,
   ajustementEnCours,
   arretAExpliquer,
+  avisAttendu,
   defaireAjustement,
   etatActuel,
   lire,
@@ -17,6 +18,8 @@ import { useRequete } from "../systeme/requetes.ts";
 import { ABSENT, dateLongue, duree, ETATS, heure, km, MOTIFS, PHASES } from "../textes.ts";
 import { Bloc, Bouton, Discret, Liste, Message, Page, Selon } from "../ui/index.tsx";
 import { AVoir } from "./AVoir.tsx";
+import { AvisMedical } from "./AvisMedical.tsx";
+import { BienDemarrer } from "./BienDemarrer.tsx";
 import { Contenu } from "./EditeurSeance.tsx";
 import { Nutrition } from "./Nutrition.tsx";
 import { EnPause } from "./Pause.tsx";
@@ -29,7 +32,7 @@ import { RetourApresAbsence } from "./RetourApresAbsence.tsx";
 import { SaisieSortie } from "./SaisieSortie.tsx";
 
 async function tableau(jour: Jour) {
-  const [seances, etat, ressenti, courses, sorties, blocages, arrets, arret, resume] = await Promise.all([
+  const [seances, etat, ressenti, courses, sorties, blocages, arrets, arret, resume, avis_attendu] = await Promise.all([
     lire.seancesEntre(base, jour, jour),
     etatActuel(base, jour),
     lire.ressentiMatin(base, jour),
@@ -39,6 +42,7 @@ async function tableau(jour: Jour) {
     pauses(base),
     arretAExpliquer(base, jour),
     resumeALire(base, jour),
+    avisAttendu(base),
   ]);
   const [ajustements, sansRessenti] = await Promise.all([
     Promise.all(seances.map((s) => ajustementEnCours(base, s.id))),
@@ -56,6 +60,7 @@ async function tableau(jour: Jour) {
     pause: enPause(arrets),
     arret,
     resume,
+    avis_attendu,
     aNoter: sansRessenti.filter((s) => s !== null),
   };
 }
@@ -79,6 +84,8 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
       <Selon de={r}>
         {(d) => (
           <>
+            {d.avis_attendu && <AvisMedical jour={jour} />}
+            {!d.avis_attendu && !d.pause && <BienDemarrer jour={jour} aller={aller} />}
             {d.pause && <EnPause p={d.pause} jour={jour} />}
             {d.arret && <RetourApresAbsence a={d.arret} jour={jour} aller={aller} />}
             <Bloc titre="Séance du jour">

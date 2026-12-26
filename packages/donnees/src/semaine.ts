@@ -4,6 +4,7 @@ import {
   type AutreCreneau,
   ajouterJours,
   autresCreneaux,
+  avecNiveau,
   type Cadre,
   type Contexte,
   instantLocal,
@@ -11,14 +12,17 @@ import {
   joursEntre,
   lundi,
   type Niveau,
+  type Proposee,
   type Proposition,
   proposerSemaine,
   REGLE_CRENEAU,
   type Seance,
   seanceBloquee,
   type TypeSeance,
+  verifierSeance,
   versionCourte,
 } from "@train-it/domaine";
+import { avisAttendu } from "./accueil.ts";
 import { alertesSeance, etatActuel } from "./actions.ts";
 import { type Base, nouvelId, type Operation, type Valeur } from "./base.ts";
 import * as lire from "./lectures.ts";
@@ -57,7 +61,7 @@ async function allegees(b: Base, de: Jour, a: Jour): Promise<Map<string, TypeSea
 
 async function contexte(b: Base, semaine: Jour, m: Moment, c: Cadre): Promise<Contexte> {
   const [de, fin, a] = [ajouterJours(semaine, -3), ajouterJours(semaine, 6), ajouterJours(semaine, 9)];
-  const [seances, changees, sorties, courses, n, etat, pris, depart, arrets] = await Promise.all([
+  const [seances, changees, sorties, courses, n, etat, pris, depart, arrets, avis_attendu] = await Promise.all([
     lire.seancesEntre(b, de, a),
     allegees(b, de, a),
     lire.sorties(b),
@@ -67,6 +71,7 @@ async function contexte(b: Base, semaine: Jour, m: Moment, c: Cadre): Promise<Co
     occupes(b, semaine, fin, m.fuseau),
     lire.reglage(b, "plan.depart", semaine),
     pauses(b),
+    avisAttendu(b),
   ]);
   const remplacable = (s: Seance) =>
     s.origine === "calcul" &&
@@ -90,6 +95,7 @@ async function contexte(b: Base, semaine: Jour, m: Moment, c: Cadre): Promise<Co
     remplacees: seances.filter(remplacable),
     occupes: pris,
     pauses: arrets,
+    avis_attendu,
   };
 }
 
@@ -131,6 +137,42 @@ export async function garderSemaine(
     });
   }
   await b.ecrire(ops);
+}
+
+/**
+ * Change de jour une séance proposée, avant que la semaine soit gardée. Une course emmène le renforcement qui la suit.
+ * Un garde-fou qui bloque laisse la semaine telle quelle et rend la raison.
+ */
+export async function deplacerProposee(
+  b: Base,
+  seances: readonly Proposee[],
+  s: Proposee,
+  jour: Jour,
+  fuseau: string,
+): Promise<{ seances: Proposee[]; alertes: Alerte[] }> {
+  const poser = (x: Proposee): Proposee => ({
+    ...x,
+    jour,
+    debut_utc: debutDeplace(x, jour, fuseau),
+    origine: "saisie",
+  });
+  const suit = (x: Proposee) =>
+    x === s || (s.type !== "renforcement" && x.type === "renforcement" && x.jour === s.jour);
+  const enPlace = (x: Proposee, i: number): Seance => ({ ...x, id: String(i), etat: "prevue" });
+  const apres = seances.map((x) => (suit(x) ? poser(x) : x));
+  const [voisines, sorties, n] = await Promise.all([
+    lire.seancesEntre(b, ajouterJours(jour, -3), ajouterJours(jour, 3)),
+    lire.sorties(b),
+    niveau(b),
+  ]);
+  const i = seances.indexOf(s);
+  // Une séance calculée de cette semaine sera remplacée : elle ne gêne pas.
+  const autres = [...apres.map(enPlace).filter((_, k) => k !== i), ...voisines.filter((x) => x.origine === "saisie")];
+  const alertes = verifierSeance(enPlace(apres[i]!, i), autres, avecNiveau(sorties, n));
+  const ordre = (x: Proposee) => x.debut_utc ?? x.jour;
+  return alertes.some((a) => a.bloque)
+    ? { seances: [...seances], alertes }
+    : { seances: apres.sort((x, y) => ordre(x).localeCompare(ordre(y))), alertes };
 }
 
 export type Blocage = { seance: Seance; choix: AutreCreneau[] };

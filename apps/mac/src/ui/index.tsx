@@ -130,14 +130,20 @@ export const Repli = ({ titre, children }: Enfants & { titre: string }) => (
   </details>
 );
 
-type PropsChoix = PropsChamp & { options: Record<string, string>; changer?: (v: string) => void };
-/** `changer` : pour un choix qui agit tout de suite, hors d'un formulaire. */
-export function Choix({ nom, libelle, valeur, options, changer }: PropsChoix) {
+type PropsChoix = PropsChamp & { options: Record<string, string>; changer?: (v: string) => void; requis?: boolean };
+/** `changer` : pour un choix qui agit tout de suite. `requis` : refuse une option vide. */
+export function Choix({ nom, libelle, valeur, options, changer, requis }: PropsChoix) {
   const id = useId();
   return (
     <label className="champ" htmlFor={id}>
       {libelle}
-      <select id={id} name={nom} defaultValue={valeur ?? undefined} onChange={(e) => changer?.(e.target.value)}>
+      <select
+        id={id}
+        name={nom}
+        defaultValue={valeur ?? undefined}
+        required={requis}
+        onChange={(e) => changer?.(e.target.value)}
+      >
         {Object.entries(options).map(([v, t]) => (
           <option key={v} value={v}>
             {t}

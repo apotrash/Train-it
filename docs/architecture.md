@@ -25,7 +25,9 @@
 - **Le résumé du dimanche montre un seul point à surveiller**, choisi dans l'ordre de `vigilances` : une douleur qui revient passe avant la charge. Ces signes ne changent pas le plan.
 - **La nutrition donne des repères, jamais un régime.** `nutrition.ts` ne propose ni déficit, ni effort à jeun, ni complément. Sans poids, il rend des grammes par kilo. Le palier de glucides vient des essais notés avec leur digestion.
 - **Un arrêt non déclaré se demande.** Des séances manquées sans sortie depuis plus de trois jours : l'app demande la raison, qui change la reprise, au lieu de la supposer.
-- **La première ouverture n'a pas d'écran à elle.** `Accueil.tsx` enchaîne les pages de tous les jours et retient l'étape en cours.
+- **La première ouverture mène à une semaine gardée.** `Accueil.tsx` pose les questions dont le plan a besoin, puis `PremiereSemaine.tsx` propose la semaine sur place. L'écran en cours est retenu par son nom dans `accueil.etape`. Une base qui a déjà servi n'y repasse pas. Le reste (agenda, ressenti, parcours) vient ensuite, une carte à la fois : `demarrage.ts` la déduit des données, jusqu'à la deuxième semaine gardée.
+- **Un signe d'alerte arrête les propositions.** Aucune semaine ne se propose, et aucune séance de Claude ne s'ajoute, tant que la personne n'a pas confirmé l'accord d'un médecin. Seuls l'état de cet avis et sa date sont gardés, jamais le signe. Qui n'a jamais vu la question n'est pas bloqué.
+- **La première semaine est un calage** : rien de dur, rien de plus long que la plus longue sortie récente. Qui n'a pas couru alterne marche et course deux semaines, puis redonne son niveau ; rien de dur pendant huit semaines. Ce sont des choix de prudence.
 - **Le niveau se déclare une fois**, puis les sorties réelles le remplacent. Sans sortie ni déclaration de moins de 30 jours, l'app demande au lieu de supposer. Le nombre de sorties part de ce qui est déjà couru, pas de ce qui est souhaité, puis monte d'une sortie à la fois.
 - **Profil, montre et course sont des données**, pas du code.
 

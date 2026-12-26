@@ -196,6 +196,7 @@ async function choisirFichier(accepte, nom, texte) {
 const gpxFictif = () =>
   `<gpx><trk><trkseg>${Array.from({ length: 300 }, (_, i) => `<trkpt lat="${46 + i / 5000}" lon="6"><ele>${500 + i}</ele></trkpt>`).join("")}</trkseg></trk></gpx>`;
 const jour = (n = 0) => new Date(Date.now() + n * 86_400_000).toLocaleDateString("sv-SE");
+const NIVEAU = { sorties_actuelles: 3, plus_longue: 15, habituelle: 10, habituelle_duree: 65 };
 const etape = (nom) => console.log(`ok    ${nom}`);
 const exiger = (vrai, dit) => {
   if (!vrai) throw new Error(dit);
@@ -212,27 +213,46 @@ try {
     }
   }
   await ouvrir();
-  await voir("Étape 1 sur 6");
-  await voir("Sauvegarde chiffrée");
+  // Première ouverture sans course, avec un signe d'alerte et un arrêt en route.
+  await voir("Train-it prépare ta course, semaine après semaine.");
   await capture("1-premiere-ouverture");
-  for (const titre of ["Connecter tes services", "Ton rythme et ton niveau", "Ton état aujourd'hui"]) {
-    await cliquer("Étape suivante");
-    await voir(titre);
-  }
-  // Fermer en route ne fait pas recommencer.
+  await cliquer("Commencer");
+  await voir("Étape 1 sur 6");
+  await cliquer("Pas encore de course");
+  await voir("Étape 2 sur 6");
+  await remplir(NIVEAU);
+  await cliquer("Continuer");
+  await voir("Étape 3 sur 6");
+  await remplir({ douleur: 0 });
+  await cliquer("Continuer");
+  await attendre(200);
+  await voir("Étape 3 sur 6");
   await fermer();
   await ouvrir();
+  await voir("Étape 3 sur 6");
+  await cliquer("Étape précédente");
+  await voir("Étape 2 sur 6");
+  while ((await js("return document.querySelector('[name=habituelle]')?.value")) !== "10") await attendre(50);
+  await cliquer("Continuer");
+  await voir("Étape 3 sur 6");
+  await remplir({ douleur: 0, alerte: "oui" });
+  await cliquer("Continuer");
   await voir("Étape 4 sur 6");
-  await cliquer("Étape suivante");
-  await voir("Aucune course pour le moment.");
-  await cliquer("Étape suivante");
-  await voir("Il manque tes disponibilités");
-  await cliquer("Terminer et ouvrir le planning");
-  await voir("Aucune séance cette semaine.");
-  await cliquer("Aujourd'hui");
-  await voir("Pas de séance prévue aujourd'hui.");
+  await cliquer("Voir ma première semaine");
+  await voir("Vois d'abord un médecin.");
+  await capture("1-avis-medical");
+  await cliquer("Continuer sans garder de semaine");
+  await cliquer("Terminer, sauvegarder plus tard");
+  await voir("Avis médical attendu");
   exiger(!(await js("return document.body.innerText.includes('Première ouverture')")), "L'accueil doit disparaître.");
-  etape("première ouverture : étapes passées, reprises après fermeture, terminées");
+  await cliquer("Planning");
+  await cliquer("Proposer la semaine");
+  await voir("Vois d'abord un médecin.");
+  await cliquer("Aujourd'hui");
+  await cliquer("Un médecin m'a donné son accord");
+  while (await js("return document.body.innerText.includes('Avis médical attendu')")) await attendre(50);
+  await voir("Pas de séance prévue aujourd'hui.");
+  etape("première ouverture : reprise après fermeture, réponse obligatoire, signe d'alerte sans séance");
 
   await cliquer("Courses");
   await cliquer("Ajouter une course");
@@ -306,13 +326,13 @@ try {
   etape("séance composée depuis un modèle, cible contrôlée, modèle gardé, séance modifiée");
 
   await cliquer("Semaine suivante");
-  await cliquer("Proposer la semaine");
+  await cliquer("Mes disponibilités");
   await voir("Au plus tôt");
-  await remplir({ sorties_actuelles: 3, plus_longue: 15, habituelle: 10, habituelle_duree: 65 });
+  await remplir(NIVEAU);
   await cliquer("Enregistrer");
   while (await js("return !!document.querySelector('[name=habituelle]')")) await attendre(50);
   await cliquer("Proposer la semaine");
-  await voir("Sortie longue de 16,0 km");
+  await voir("Semaine de calage : rien de dur");
   await capture("3-semaine-proposee");
   await cliquer("Garder cette semaine");
   await voir("Supprimer");
@@ -336,9 +356,19 @@ try {
     exiger(i < 100, `La séance n'a pas bougé : ${await colonnes()}`);
     await attendre(50);
   }
-  await glisser(1, 5);
+  await cliquer("Ajouter une séance");
+  await cliquer("Côtes");
+  while ((await js("return document.querySelector('[name=type]').value")) !== "cotes") await attendre(50);
+  const mercredi = jour(((8 - new Date().getDay()) % 7 || 7) + 2);
+  await remplir({ jour: mercredi });
+  await cliquer("Enregistrer");
+  for (let i = 0; !(await colonnes())[2].includes("Côtes"); i++) {
+    exiger(i < 100, `Les côtes manquent : ${await colonnes()}`);
+    await attendre(50);
+  }
+  await glisser(2, 5);
   await voir("Une autre séance dure est à moins de 48 heures.");
-  exiger((await colonnes())[1].includes("Côtes"), "La séance refusée doit rester à sa place.");
+  exiger((await colonnes())[2].includes("Côtes"), "La séance refusée doit rester à sa place.");
   await capture("3-planning");
   etape("semaine proposée, gardée, séance glissée, déplacement risqué refusé");
 
@@ -779,8 +809,50 @@ try {
   exiger(!readdirSync(donnees).includes("originaux"), "Les fichiers reçus doivent être effacés.");
   exiger(readdirSync(join(cloud, "Train-it")).length === 0, "Les sauvegardes doivent être effacées.");
   await cliquer("Repartir de zéro");
-  await voir("Étape 1 sur 6");
+  await voir("Commencer");
   etape("export complet, puis tout effacé après confirmation");
+
+  // Première ouverture complète, jusqu'à la première semaine gardée.
+  await cliquer("Commencer");
+  await cliquer("Remplir à la main");
+  await voir("Nouvelle course");
+  await remplir({ nom: "Trail fictif", jour: jour(200), distance: 50 });
+  await cliquer("Enregistrer");
+  await voir("Préparation courte");
+  await capture("1-ta-course");
+  await cliquer("Continuer");
+  await voir("Étape 2 sur 6");
+  await remplir(NIVEAU);
+  await js("document.querySelector('[name=habituelle]').dispatchEvent(new Event('input',{bubbles:true}))");
+  await voir("Environ 30,0 km par semaine, à 6 min 30 par km.");
+  await capture("1-ton-niveau");
+  await cliquer("Continuer");
+  await voir("Étape 3 sur 6");
+  await remplir({ douleur: 0, alerte: "non" });
+  await capture("1-ta-sante");
+  await cliquer("Continuer");
+  await voir("Étape 4 sur 6");
+  await capture("1-tes-jours");
+  await cliquer("Voir ma première semaine");
+  await voir("Étape 5 sur 6");
+  await voir("Garder cette semaine");
+  await capture("1-ta-semaine");
+  const nombre = () => js("return document.querySelectorAll('.semaine article').length");
+  const proposees = await nombre();
+  await cliquer("Retirer");
+  await voir("Revenir à la proposition");
+  exiger((await nombre()) === proposees - 1, "La séance retirée doit disparaître.");
+  await cliquer("Revenir à la proposition");
+  while ((await nombre()) !== proposees) await attendre(50);
+  await cliquer("Garder cette semaine");
+  await voir("Étape 6 sur 6");
+  await capture("1-proteger");
+  await cliquer("Terminer, sauvegarder plus tard");
+  await voir("Pour bien démarrer");
+  await voir("Tes données n'ont pas encore de sauvegarde");
+  await capture("1-bien-demarrer");
+  await cliquer("Ne plus montrer");
+  etape("première ouverture complète : semaine ajustée et gardée, puis conseils du jour");
 
   await cliquer("Planning");
   await cliquer("Ajouter une séance");
@@ -788,14 +860,12 @@ try {
   await cliquer("Enregistrer");
   while (await js("return !!document.querySelector('[name=bloc_nom_0]')")) await attendre(50);
   await js("window.location.reload()");
-  await voir("Étape 1 sur 6");
-  await cliquer("Aujourd'hui");
   await voir("Content de te revoir");
   await capture("10-retour");
   await cliquer("Reprendre en douceur");
   await voir("Proposer la semaine");
   await cliquer("Aujourd'hui");
-  await voir("Pas de séance prévue aujourd'hui.");
+  await voir("Ton état");
   exiger(!(await js("return document.body.innerText.includes('Content de te revoir')")), "La question est réglée.");
   etape("retour après une absence : raison demandée, reprise progressive");
   await fermer();

@@ -87,7 +87,7 @@ it("quatre semaines notées à la main, sans montre, font progresser le plan", a
     await marquerManquees(b, ajouterJours(s, 7));
     expect((await semaine(s)).every((x) => x.etat === "faite")).toBe(true);
   }
-  expect(longues).toEqual([16000, 17500, 19000, 14500, 20500]);
+  expect(longues).toEqual([15000, 16000, 17500, 13000, 19000]);
 });
 
 it("une séance manquée se note après coup, même faite un autre jour", async () => {

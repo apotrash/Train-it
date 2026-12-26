@@ -8,6 +8,7 @@ import {
   lire,
   nouvelId,
   type PropositionClaude,
+  regler,
   supprimer,
 } from "../src/index.ts";
 import { baseMemoire } from "./base-memoire.ts";
@@ -120,4 +121,9 @@ it("un ressenti déposé allège la suite comme un ressenti saisi, sans effacer 
   expect(await lire.ressentiMatin(b, JOUR)).toMatchObject({ douleur: 2, fatigue: 8, malade: null });
   expect((await seances())[0]!.duree_s).toBeLessThan(2700);
   expect(await enregistrerDepose(b, JOUR, { ...d, sortie_id: "partie", saisie: { effort: 3 } })).toBe(false);
+});
+it("n'ajoute pas de séance tant qu'un avis médical est attendu", async () => {
+  await regler(b, "sante.avis", { etat: "attendu", jour: M.jour });
+  const p = proposition({ action: "ajouter", seance_id: null, jour: "2030-04-02", contenu: COTES });
+  await expect(accepter(b, p, M)).rejects.toMatchObject({ code: "avis_attendu" });
 });
