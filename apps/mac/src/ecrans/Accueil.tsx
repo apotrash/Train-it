@@ -119,6 +119,10 @@ function PremiereSemaine() {
               Dans Planning, le bouton Proposer la semaine place tes séances selon ton niveau et tes heures libres.
               Relis la proposition : rien n'est enregistré avant ton accord.
             </p>
+            <p>
+              Après chaque séance, touche C'est fait et corrige la durée et la distance. La semaine suivante part de ce
+              que tu as vraiment couru.
+            </p>
             <Discret>L'envoi des séances vers la montre viendra avec la connexion Coros.</Discret>
           </>
         )}

@@ -8,6 +8,8 @@ import {
   type Contexte,
   instantLocal,
   type Jour,
+  joursEntre,
+  lundi,
   type Niveau,
   type Proposition,
   proposerSemaine,
@@ -89,6 +91,17 @@ async function contexte(b: Base, semaine: Jour, m: Moment, c: Cadre): Promise<Co
     occupes: pris,
     pauses: arrets,
   };
+}
+
+/**
+ * Semaine à montrer en ouvrant le planning. Le week-end, un plan pas encore commencé s'ouvre sur lundi :
+ * proposer les deux jours restants ferait partir le plan une semaine trop tôt.
+ */
+export async function semaineAOuvrir(b: Base, jour: Jour): Promise<Jour> {
+  const cette = lundi(jour);
+  const depart = await lire.reglage<Jour | null>(b, "plan.depart", null);
+  if (depart !== null) return depart > jour ? depart : cette;
+  return joursEntre(cette, jour) >= 5 ? ajouterJours(cette, 7) : cette;
 }
 
 /** Prépare une semaine sans rien enregistrer. `null` tant que les disponibilités ne sont pas réglées. */

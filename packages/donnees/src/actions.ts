@@ -32,6 +32,7 @@ import {
 import { type Base, nouvelId, type Operation, type Valeur } from "./base.ts";
 import { enBase64, encoder } from "./courbes.ts";
 import * as lire from "./lectures.ts";
+import { saisieCorrespondante } from "./saisie.ts";
 
 export type SortieAImporter = Omit<Sortie, "id" | "original" | "seance_id" | "titre" | "ignoree"> & {
   mesures: Mesures;
@@ -46,8 +47,11 @@ export async function importerSortie(
   const connue = await b.lire<{ id: string }>("SELECT id FROM sorties WHERE cle = ?", [s.cle]);
   if (connue[0]) return { id: connue[0].id, nouvelle: false };
   const { mesures, ...champs } = s;
-  const id = nouvelId();
-  const realisee = seanceRealisee(s, await lire.seancesEntre(b, s.jour, s.jour));
+  const saisie = await saisieCorrespondante(b, s);
+  const id = saisie?.id ?? nouvelId();
+  const realisee = saisie?.seance_id
+    ? await lire.seance(b, saisie.seance_id)
+    : seanceRealisee(s, await lire.seancesEntre(b, s.jour, s.jour));
   const ops: Operation[] = [
     { action: "enregistrer", table: "sorties", id, champs: { ...champs, original, seance_id: realisee?.id ?? null } },
     ...calculs(id, mesures, realisee?.type === "endurance"),

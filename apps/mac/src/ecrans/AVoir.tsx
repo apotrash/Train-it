@@ -1,8 +1,8 @@
-import { type Jour, rappels } from "@train-it/domaine";
+import { type Jour, ouverture, rappels } from "@train-it/domaine";
 import { lire } from "@train-it/donnees";
 import { base, sauvegarde, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
-import { RAPPELS, SERVICES } from "../textes.ts";
+import { dateLongue, RAPPELS, SERVICES } from "../textes.ts";
 import { Bloc, Lien, Liste } from "../ui/index.tsx";
 import type { Aller } from "./Reglages.tsx";
 
@@ -31,6 +31,14 @@ async function points(jour: Jour): Promise<Point[]> {
           ou: ["Courses"],
         }),
       ),
+    ...aVenir.flatMap((c): Point[] => {
+      const o = ouverture(c, jour);
+      if (o === null) return [];
+      const texte = o === "ouverte" ? "inscriptions ouvertes depuis" : "les inscriptions ouvrent";
+      return [
+        { id: `ouverture:${c.id}`, texte: `${c.nom} : ${texte} ${dateLongue(c.inscription_debut!)}`, ou: ["Courses"] },
+      ];
+    }),
     ...aVenir.flatMap((c) =>
       rappels(c)
         .filter((r) => !r.fait && r.jour !== null && r.jour < jour)
