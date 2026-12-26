@@ -2,6 +2,7 @@ import { decompte, enPause, type Jour, lundi, type Seance } from "@train-it/doma
 import {
   type Ajustement,
   ajustementEnCours,
+  arretAExpliquer,
   defaireAjustement,
   etatActuel,
   lire,
@@ -19,9 +20,10 @@ import { EnPause } from "./Pause.tsx";
 import { SeanceBloquee } from "./Planning.tsx";
 import type { Aller } from "./Reglages.tsx";
 import { FormulaireRessenti } from "./Ressenti.tsx";
+import { RetourApresAbsence } from "./RetourApresAbsence.tsx";
 
 async function tableau(jour: Jour) {
-  const [seances, etat, ressenti, courses, sorties, blocages, arrets] = await Promise.all([
+  const [seances, etat, ressenti, courses, sorties, blocages, arrets, arret] = await Promise.all([
     lire.seancesEntre(base, jour, jour),
     etatActuel(base, jour),
     lire.ressentiMatin(base, jour),
@@ -29,6 +31,7 @@ async function tableau(jour: Jour) {
     lire.sorties(base, 20),
     seancesBloquees(base, moment()),
     pauses(base),
+    arretAExpliquer(base, jour),
   ]);
   const [ajustements, sansRessenti] = await Promise.all([
     Promise.all(seances.map((s) => ajustementEnCours(base, s.id))),
@@ -44,6 +47,7 @@ async function tableau(jour: Jour) {
     course: course && { ...course, decompte: decompte(course, depart, jour) },
     blocages,
     pause: enPause(arrets),
+    arret,
     aNoter: sansRessenti.filter((s) => s !== null),
   };
 }
@@ -68,6 +72,7 @@ export function Aujourdhui({ jour, ouvrirSortie, aller }: Props) {
         {(d) => (
           <>
             {d.pause && <EnPause p={d.pause} jour={jour} />}
+            {d.arret && <RetourApresAbsence a={d.arret} jour={jour} aller={aller} />}
             <Bloc titre="Séance du jour">
               {d.seances.length === 0 && <p>Pas de séance prévue aujourd'hui.</p>}
               <Liste elements={d.seances} rendu={(s) => <SeanceDuJour s={s} ajustement={s.ajustement} />} />

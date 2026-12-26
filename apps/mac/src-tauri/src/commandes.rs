@@ -218,6 +218,16 @@ pub fn resume_du_jour(e: E, texte: String) {
     }
 }
 
+/// Accorde la barre de titre et les menus à l'écran. Tout autre mot suit le Mac.
+#[tauri::command]
+pub fn apparence(app: AppHandle, choix: &str) {
+    app.set_theme(match choix {
+        "clair" => Some(tauri::Theme::Light),
+        "sombre" => Some(tauri::Theme::Dark),
+        _ => None,
+    });
+}
+
 #[tauri::command(async)]
 pub fn demarrage_auto(app: AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)

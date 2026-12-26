@@ -166,9 +166,27 @@ try {
     }
   }
   await ouvrir();
-  await voir("Pas de séance prévue aujourd'hui.");
+  await voir("Étape 1 sur 6");
+  await voir("Sauvegarde chiffrée");
   await capture("1-premiere-ouverture");
-  etape("première ouverture, base vide");
+  for (const titre of ["Connecter tes services", "Ton rythme et ton niveau", "Ton état aujourd'hui"]) {
+    await cliquer("Étape suivante");
+    await voir(titre);
+  }
+  // Fermer en route ne fait pas recommencer.
+  await fermer();
+  await ouvrir();
+  await voir("Étape 4 sur 6");
+  await cliquer("Étape suivante");
+  await voir("Aucune course pour le moment.");
+  await cliquer("Étape suivante");
+  await voir("Il manque tes disponibilités");
+  await cliquer("Terminer et ouvrir le planning");
+  await voir("Aucune séance cette semaine.");
+  await cliquer("Aujourd'hui");
+  await voir("Pas de séance prévue aujourd'hui.");
+  exiger(!(await js("return document.body.innerText.includes('Première ouverture')")), "L'accueil doit disparaître.");
+  etape("première ouverture : étapes passées, reprises après fermeture, terminées");
 
   await cliquer("Courses");
   await cliquer("Ajouter une course");
@@ -355,6 +373,17 @@ try {
   await voir("Dernière sauvegarde");
   await cliquer("Essayer une restauration");
   await voir("Dernier essai de restauration réussi");
+  await cliquer("Affichage");
+  const fond = () => js("return getComputedStyle(document.body).backgroundColor");
+  await cliquer("Clair");
+  const clair = await fond();
+  await cliquer("Sombre");
+  for (let i = 0; (await fond()) === clair; i++) {
+    exiger(i < 100, "Le mode sombre doit changer le fond.");
+    await attendre(50);
+  }
+  await capture("6-sombre");
+  await cliquer("Comme le Mac");
   await cliquer("Notifications");
   await cliquer("Activer les notifications");
   await voir("Activées : deux par jour au plus");
@@ -471,8 +500,25 @@ try {
   exiger(!readdirSync(donnees).includes("originaux"), "Les fichiers reçus doivent être effacés.");
   exiger(readdirSync(join(cloud, "Train-it")).length === 0, "Les sauvegardes doivent être effacées.");
   await cliquer("Repartir de zéro");
-  await voir("Pas de séance prévue aujourd'hui.");
+  await voir("Étape 1 sur 6");
   etape("export complet, puis tout effacé après confirmation");
+
+  await cliquer("Planning");
+  await cliquer("Ajouter une séance");
+  await remplir({ jour: jour(-9), type: "endurance", duree: 40 });
+  await cliquer("Enregistrer");
+  while (await js("return !!document.querySelector('[name=duree]')")) await attendre(50);
+  await js("window.location.reload()");
+  await voir("Étape 1 sur 6");
+  await cliquer("Aujourd'hui");
+  await voir("Content de te revoir");
+  await capture("10-retour");
+  await cliquer("Reprendre en douceur");
+  await voir("Proposer la semaine");
+  await cliquer("Aujourd'hui");
+  await voir("Pas de séance prévue aujourd'hui.");
+  exiger(!(await js("return document.body.innerText.includes('Content de te revoir')")), "La question est réglée.");
+  etape("retour après une absence : raison demandée, reprise progressive");
   await fermer();
 } catch (e) {
   console.error(`ÉCHEC ${e.message}`);

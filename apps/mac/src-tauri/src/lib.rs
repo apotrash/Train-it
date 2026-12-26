@@ -106,6 +106,7 @@ pub fn lancer() {
             commandes::demarrage_auto,
             commandes::regler_demarrage_auto,
             commandes::resume_du_jour,
+            commandes::apparence,
             commandes::ia_etat,
             commandes::ia_ranger_cle,
             commandes::ia_oublier_cle,

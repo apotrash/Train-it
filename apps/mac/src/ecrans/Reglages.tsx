@@ -4,6 +4,8 @@ import { useState } from "react";
 import { avis, base, systeme } from "../systeme/pont.ts";
 import { relireTout, useRequete } from "../systeme/requetes.ts";
 import { Bloc, Bouton, Discret, Ligne, Message, Onglets, Page, Selon } from "../ui/index.tsx";
+import { Affichage } from "./Affichage.tsx";
+import { Chiffrement } from "./Chiffrement.tsx";
 import { CleClaude } from "./CleClaude.tsx";
 import { Connexions } from "./Connexions.tsx";
 import { Disponibilites } from "./Disponibilites.tsx";
@@ -16,13 +18,14 @@ export const PAGES_REGLAGES = [
   "Entraînement",
   "Notifications",
   "Textes de l'IA",
+  "Affichage",
   "Données et sauvegarde",
   "À propos",
 ] as const;
 
 export type PageReglages = (typeof PAGES_REGLAGES)[number];
 /** Ouvre une rubrique, et la page voulue dans les réglages. */
-export type Aller = (...ou: ["Courses"] | ["Réglages", PageReglages]) => void;
+export type Aller = (...ou: ["Courses"] | ["Planning"] | ["Sorties"] | ["Réglages", PageReglages]) => void;
 
 export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; premiere?: PageReglages }) {
   const [page, setPage] = useState(premiere);
@@ -34,6 +37,7 @@ export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; p
       {page === "Entraînement" && <Seuils />}
       {page === "Notifications" && <Avis />}
       {page === "Textes de l'IA" && <CleClaude />}
+      {page === "Affichage" && <Affichage />}
       {page === "Données et sauvegarde" && (
         <>
           <Sauvegarde />
@@ -45,7 +49,7 @@ export function Reglages({ jour, premiere = "Disponibilités" }: { jour: Jour; p
   );
 }
 
-function MesDisponibilites({ jour }: { jour: Jour }) {
+export function MesDisponibilites({ jour }: { jour: Jour }) {
   const r = useRequete("reglages:disponibilites", async () => ({
     dispo: await cadre(base),
     niveau: await niveau(base),
@@ -113,12 +117,7 @@ function APropos() {
       <Selon de={etat}>
         {(s) => (
           <>
-            {s.disque_chiffre === false && (
-              <Message>
-                Le disque de ce Mac n'est pas chiffré. Active FileVault dans Réglages Système, Confidentialité et
-                sécurité.
-              </Message>
-            )}
+            <Chiffrement actif={s.disque_chiffre} />
             <p>
               Version {s.version}. Ouverture en {s.ouverture} ms.
               {s.memoire_mo !== null && ` Mémoire : ${s.memoire_mo} Mo.`}

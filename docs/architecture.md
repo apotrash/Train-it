@@ -20,6 +20,8 @@
 - **La semaine se propose, la personne garde.** `semaine.ts` choisit les séances, puis essaie toutes les dispositions possibles. Rien n'est enregistré avant l'accord. Une séance `saisie` ou déplacée n'est plus jamais remplacée ; seule une séance `calcul` l'est.
 - **Priorité quand le temps manque** : la longue, une facile, la dure, puis le reste. Le renforcement part en premier. Une séance manquée n'est jamais rattrapée.
 - **Une pause vide le plan, une reprise repart plus bas.** Les séances retirées ne reviennent pas : `reprise.ts` donne une à trois semaines réduites et sans séance dure, selon la durée et la raison. Ces paliers sont des choix de prudence.
+- **Un arrêt non déclaré se demande.** Des séances manquées sans sortie depuis plus de trois jours : l'app demande la raison, qui change la reprise, au lieu de la supposer.
+- **La première ouverture n'a pas d'écran à elle.** `Accueil.tsx` enchaîne les pages de tous les jours et retient l'étape en cours.
 - **Le niveau se déclare une fois**, puis les sorties réelles le remplacent. Sans sortie ni déclaration de moins de 30 jours, l'app demande au lieu de supposer.
 - **Profil, montre et course sont des données**, pas du code.
 

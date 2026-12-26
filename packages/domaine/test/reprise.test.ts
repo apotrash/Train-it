@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ajouterJours, type Pause, palierDeReprise, type RaisonPause } from "../src/index.ts";
+import { ajouterJours, arretConstate, type Pause, palierDeReprise, type RaisonPause } from "../src/index.ts";
 
 const LUNDI = "2030-01-07";
 const pause = (jours: number, raison: RaisonPause, reprise = LUNDI): Pause => ({
@@ -31,5 +31,29 @@ describe("reprise", () => {
     expect(palierDeReprise(LUNDI, [{ ...pause(9, "autre"), reprise: null }])).toBeNull();
     expect(palierDeReprise(ajouterJours(LUNDI, -7), [pause(9, "autre")])).toBeNull();
     expect(palierDeReprise(LUNDI, [pause(5, "autre"), pause(30, "autre")])?.facteur).toBe(0.5);
+  });
+});
+
+describe("arrêt non déclaré", () => {
+  const manquee = (jour: string) => ({ jour, etat: "manquee" as const, type: "endurance" as const });
+  const sortie = (jour: string) => ({ jour, sport: "trail" as const, ignoree: false });
+  const JOUR = "2030-03-15";
+  it("part de la première séance manquée après la dernière sortie", () => {
+    const seances = [manquee("2030-03-01"), manquee("2030-03-08"), manquee("2030-03-06")];
+    expect(arretConstate(seances, [sortie("2030-03-03")], [], JOUR)).toEqual({
+      debut: "2030-03-06",
+      jours: 9,
+      manquees: 2,
+    });
+    expect(arretConstate(seances, [sortie("2030-03-09")], [], JOUR)).toBeNull();
+  });
+  it("se tait pour quelques jours, sans séance manquée, en pause ou après une pause déclarée", () => {
+    const pause = { debut: "2030-03-01", raison: "vacances" as const, retirees: [] };
+    const l = [manquee("2030-03-06")];
+    expect(arretConstate([manquee("2030-03-12")], [], [], JOUR)).toBeNull();
+    expect(arretConstate([], [sortie("2030-02-01")], [], JOUR)).toBeNull();
+    expect(arretConstate(l, [], [{ ...pause, reprise: null }], JOUR)).toBeNull();
+    expect(arretConstate(l, [], [{ ...pause, reprise: JOUR }], JOUR)).toBeNull();
+    expect(arretConstate(l, [], [{ ...pause, reprise: "2030-03-06" }], JOUR)).toMatchObject({ manquees: 1 });
   });
 });

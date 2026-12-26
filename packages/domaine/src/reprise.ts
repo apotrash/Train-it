@@ -1,6 +1,8 @@
 /** Pause du plan, puis retour par paliers d'une semaine. */
+import { A_PIED } from "./plan.ts";
 import { repere } from "./reperes.ts";
 import { ajouterJours, type Jour, joursEntre, lundi } from "./temps.ts";
+import type { Seance, Sortie } from "./types.ts";
 
 export type RaisonPause = "maladie" | "blessure" | "vacances" | "autre";
 export type Pause = {
@@ -40,4 +42,38 @@ export function palierDeReprise(semaine: Jour, pauses: readonly Pause[]): Palier
     return rang < f.length ? [{ facteur: f[rang]!, rang: rang + 1, total: f.length, jours }] : [];
   });
   return actifs.sort((a, b) => a.facteur - b.facteur)[0] ?? null;
+}
+
+export type Arret = { debut: Jour; jours: number; manquees: number };
+
+/**
+ * Arrêt que personne n'a déclaré : des séances manquées, sans aucune sortie depuis.
+ * Rend `null` tant qu'il ne dépasse pas la durée qui se reprend sans palier.
+ */
+export function arretConstate(
+  seances: readonly Pick<Seance, "jour" | "etat" | "type">[],
+  sorties: readonly Pick<Sortie, "jour" | "sport" | "ignoree">[],
+  pauses: readonly Pause[],
+  jour: Jour,
+): Arret | null {
+  if (enPause(pauses)) return null;
+  const actifs = [
+    ...sorties.filter((s) => !s.ignoree && A_PIED.includes(s.sport)).map((s) => s.jour),
+    ...seances.filter((s) => s.etat === "faite").map((s) => s.jour),
+  ];
+  // Le jour de la reprise compte : une séance manquée ce jour-là ouvre un nouvel arrêt.
+  const reprises = pauses.map((p) => ajouterJours(p.reprise!, -1));
+  const dernier =
+    [...actifs, ...reprises]
+      .filter((j) => j <= jour)
+      .sort()
+      .at(-1) ?? "";
+  const manquees = seances
+    .filter((s) => s.etat === "manquee" && s.type !== "renforcement" && s.jour > dernier && s.jour < jour)
+    .map((s) => s.jour)
+    .sort();
+  const debut = manquees[0];
+  if (!debut) return null;
+  const jours = joursEntre(debut, jour);
+  return jours > repere("reprise_sans_palier_j") ? { debut, jours, manquees: manquees.length } : null;
 }
