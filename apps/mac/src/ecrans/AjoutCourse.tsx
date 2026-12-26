@@ -1,10 +1,18 @@
 /** Trouver une course et la faire lire, ou passer à la saisie à la main. */
-import { controler, type Lecture } from "@train-it/domaine";
+import {
+  type CourseCatalogue,
+  chercherAuCatalogue,
+  controler,
+  type Jour,
+  type Lecture,
+  propositionDuCatalogue,
+} from "@train-it/domaine";
+import { lire } from "@train-it/donnees";
 import { useState } from "react";
 import { lirePdf } from "../systeme/courses.ts";
-import { type CourseTrouvee, codeErreur, ia } from "../systeme/pont.ts";
+import { base, type CourseTrouvee, codeErreur, ia } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
-import { date, texteErreur } from "../textes.ts";
+import { date, km, metres, texteErreur } from "../textes.ts";
 import {
   Bloc,
   Bouton,
@@ -14,15 +22,16 @@ import {
   Formulaire,
   Ligne,
   Message,
+  Recherche,
   Repli,
   Selon,
   ZoneTexte,
 } from "../ui/index.tsx";
 import type { Brouillon } from "./FicheCourse.tsx";
 
-type Props = { remplir: (b: Brouillon) => void; fermer: () => void };
+type Props = { jour: Jour; remplir: (b: Brouillon) => void; fermer: () => void };
 
-export function AjoutCourse({ remplir, fermer }: Props) {
+export function AjoutCourse({ jour, remplir, fermer }: Props) {
   const r = useRequete("ia", ia.etat);
   const [trouvees, setTrouvees] = useState<CourseTrouvee[] | null>(null);
   const [attente, setAttente] = useState<string | null>(null);
@@ -51,6 +60,7 @@ export function AjoutCourse({ remplir, fermer }: Props) {
 
   return (
     <Bloc titre="Ajouter une course">
+      <Catalogue jour={jour} remplir={remplir} />
       {attente && <p role="status">{attente}</p>}
       {erreur && <Message>{erreur}</Message>}
       <Selon de={r}>
@@ -75,8 +85,8 @@ export function AjoutCourse({ remplir, fermer }: Props) {
             </>
           ) : (
             <Discret>
-              Pour chercher une course et lire son site, ajoute ta clé Claude dans Réglages. Tu peux aussi remplir la
-              fiche à la main.
+              Pour chercher une autre course et lire son site, ajoute ta clé Claude dans Réglages. Tu peux aussi remplir
+              la fiche à la main.
             </Discret>
           )
         }
@@ -86,6 +96,49 @@ export function AjoutCourse({ remplir, fermer }: Props) {
         <Bouton onClick={fermer}>Fermer</Bouton>
       </Ligne>
     </Bloc>
+  );
+}
+
+const MONTREES = 20;
+/** Courses livrées avec l'app : sans clé, sans réseau, à vérifier puis à enregistrer comme les autres. */
+function Catalogue({ jour, remplir }: Pick<Props, "jour" | "remplir">) {
+  const [recherche, setRecherche] = useState("");
+  const r = useRequete("courses:sites", () => lire.courses(base));
+  const sites = r.etat === "pret" ? r.donnees.map((c) => c.site) : [];
+  const courses = chercherAuCatalogue(recherche, jour);
+  const choisir = (c: CourseCatalogue) =>
+    remplir({ site: c.site, proposition: propositionDuCatalogue(c), site_lu_le: c.releve_le });
+  return (
+    <>
+      <Recherche libelle="Chercher dans les courses déjà préparées" valeur={recherche} changer={setRecherche} />
+      {courses.length === 0 && <p>Aucune course préparée ne correspond.</p>}
+      <ul className="liste">
+        {courses.slice(0, MONTREES).map((c) => (
+          <li key={c.site}>
+            <div className="ligne entre">
+              <div>
+                <p>
+                  {c.nom}, {c.evenement}
+                </p>
+                <Discret>
+                  {[
+                    date(c.jour),
+                    c.lieu_evenement,
+                    c.distance_m !== null && km(c.distance_m),
+                    c.denivele_m !== null && `${metres(c.denivele_m)} de dénivelé`,
+                    c.public,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </Discret>
+              </div>
+              {sites.includes(c.site) ? <p>Déjà ajoutée</p> : <Bouton onClick={() => choisir(c)}>Choisir</Bouton>}
+            </div>
+          </li>
+        ))}
+      </ul>
+      {courses.length > MONTREES && <Discret>{courses.length - MONTREES} autres : précise ta recherche.</Discret>}
+    </>
   );
 }
 

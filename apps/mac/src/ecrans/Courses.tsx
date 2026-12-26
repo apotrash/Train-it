@@ -1,6 +1,7 @@
 import {
   type AlerteCourse,
   alertesCourse,
+  auCatalogue,
   CHAMPS_COURSE,
   type Course,
   type Decompte,
@@ -23,7 +24,7 @@ import { lazy, type ReactNode, Suspense, useState } from "react";
 import { lirePdf, lireSite, rangerGpx } from "../systeme/courses.ts";
 import { Garde } from "../systeme/Garde.tsx";
 import type { Resultat } from "../systeme/importer.ts";
-import { base } from "../systeme/pont.ts";
+import { base, systeme } from "../systeme/pont.ts";
 import { useRequete } from "../systeme/requetes.ts";
 import { CHAMPS, date, instant, PHASES, RAPPELS, texteAlerteCourse, valeurCourse } from "../textes.ts";
 import { Bloc, Bouton, Discret, Fichier, Ligne, Liste, Message, Onglets, Page, Repli, Selon } from "../ui/index.tsx";
@@ -81,7 +82,7 @@ function MesCourses({ jour, onglets }: { jour: Jour; onglets: ReactNode }) {
     >
       {onglets}
       {edition && "ajout" in edition && (
-        <AjoutCourse remplir={(brouillon) => setEdition({ course: null, brouillon })} fermer={fermer} />
+        <AjoutCourse jour={jour} remplir={(brouillon) => setEdition({ course: null, brouillon })} fermer={fermer} />
       )}
       {edition && "course" in edition && (
         <FicheCourse
@@ -199,6 +200,8 @@ function Rappels({ c, jour }: { c: Course; jour: Jour }) {
 
 function Detail({ c, jour }: { c: Course; jour: Jour }) {
   const [dit, setDit] = useState<string | null>(null);
+  const fiche = auCatalogue(c.site);
+  const pageTrace = c.trace ? null : fiche?.trace;
   const relire = async () => {
     setDit("Lecture du site en cours. Cela peut prendre quelques minutes.");
     try {
@@ -238,12 +241,22 @@ function Detail({ c, jour }: { c: Course; jour: Jour }) {
         Site : {c.site ?? "à compléter"}.
         {c.relue_le && ` ${c.relecture_reussie ? "Relu" : "Lecture manquée"} le ${instant(c.relue_le)}.`}
       </Discret>
+      {fiche && fiche.departs.length > 1 && (
+        <Discret>Départs par vagues : {fiche.departs.join(", ")}. Ta vague dépend de ton dossard.</Discret>
+      )}
+      {pageTrace && (
+        <Discret>
+          La trace officielle se télécharge sur Trace de Trail. Ouvre la page, télécharge le fichier GPX, puis ajoute-le
+          ici.
+        </Discret>
+      )}
       {dit && <p role="status">{dit}</p>}
       <Ligne>
         {c.site && c.jour >= jour && <Bouton onClick={relire}>Relire le site</Bouton>}
         <Fichier accepte=".pdf,application/pdf" choisir={completer}>
           Compléter avec un PDF
         </Fichier>
+        {pageTrace && <Bouton onClick={() => systeme.ouvrirPage(pageTrace)}>Ouvrir la page de la trace</Bouton>}
         <Fichier accepte=".gpx" choisir={tracer}>
           {c.trace ? "Remplacer la trace GPX" : "Ajouter la trace GPX"}
         </Fichier>

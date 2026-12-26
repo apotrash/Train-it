@@ -1,4 +1,5 @@
 export * from "./blocs.ts";
+export * from "./catalogue.ts";
 export * from "./courses.ts";
 export * from "./creneaux.ts";
 export * from "./dessin.ts";

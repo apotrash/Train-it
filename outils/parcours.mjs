@@ -237,6 +237,23 @@ try {
   await cliquer("Courses");
   await cliquer("Ajouter une course");
   await voir("ajoute ta clé Claude dans Réglages");
+  // Après cette édition, relever la suivante dans `catalogue/templiers.json`.
+  if (jour(0) <= "2027-10-24") {
+    await cliquer("Choisir");
+    await voir("Vérifie avant d'enregistrer");
+    await voir("festivaldestempliers.com/courses/grand-trail-des-templiers, lu le");
+    await capture("2-catalogue");
+    await cliquer("Enregistrer");
+    await voir("Grand Trail des Templiers, dimanche 24 octobre 2027");
+    await cliquer("Voir la fiche");
+    await voir("km 36,3, Saint-André-de-Vézines, ravitaillement, barrière 12h05");
+    await voir("Ouvrir la page de la trace");
+    await voir("Départs par vagues");
+    await cliquer("Supprimer");
+    await voir("Grand Trail des Templiers supprimée.");
+    etape("course du catalogue choisie, vérifiée, enregistrée");
+    await cliquer("Ajouter une course");
+  }
   await cliquer("Remplir à la main");
   await voir("Nouvelle course");
   await cliquer("Ajouter un point de passage");

@@ -54,6 +54,8 @@ const normaliser = (s: string) =>
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+/** « Mas de Bru (point d'eau) » : la précision vient du catalogue, pas toujours de la page. */
+const sansPrecision = (nom: string) => nom.replace(/\s*\(.*\)$/, "");
 const memeAdresse = (a: string, b: string) =>
   a.replace(/#.*$/, "").replace(/\/$/, "") === b.replace(/#.*$/, "").replace(/\/$/, "");
 
@@ -227,7 +229,8 @@ export function changements(course: Course, lue: PropositionCourse, l: Lecture):
   const encorePublie = (s: string) => textes.some((t) => t.includes(normaliser(s)));
   const inchange = (c: ChampCourse): boolean => {
     if (c === "passages" || c === "materiel") {
-      const mots = c === "materiel" ? course.materiel : course.passages.flatMap((p) => [p.nom, p.barriere ?? p.nom]);
+      const mots =
+        c === "materiel" ? course.materiel : course.passages.flatMap((p) => [sansPrecision(p.nom), p.barriere ?? ""]);
       return course[c].length === lue.valeurs[c]?.length && mots.every(encorePublie);
     }
     const extrait = course.sources[c]?.extrait;
