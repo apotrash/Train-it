@@ -107,6 +107,14 @@ export async function ressentiSortie(b: Base, id: string): Promise<Ressenti | nu
   return l[0] ? versRessenti(l[0]) : null;
 }
 
+export async function ressentisEntre(b: Base, de: Jour, a: Jour): Promise<Ressenti[]> {
+  const l = await b.lire<RessentiEnBase>(
+    `SELECT ${RESSENTI} FROM ressentis WHERE ${PRESENTE} AND jour BETWEEN ? AND ? ORDER BY jour`,
+    [de, a],
+  );
+  return l.map(versRessenti);
+}
+
 /** Dernier ressenti donné, le matin ou après une sortie, depuis la veille. */
 export async function dernierRessenti(b: Base, jour: Jour): Promise<Ressenti | null> {
   const l = await b.lire<RessentiEnBase>(

@@ -1,7 +1,9 @@
-import type { Jour, Ressenti } from "@train-it/domaine";
+import { type Jour, type Ressenti, ZONES_DOULEUR } from "@train-it/domaine";
 import { noterRessenti } from "@train-it/donnees";
 import { base } from "../systeme/pont.ts";
-import { Case, Champ, Formulaire, Ligne } from "../ui/index.tsx";
+import { Case, Champ, Choix, Formulaire, Ligne } from "../ui/index.tsx";
+
+const ZONES = { "": "Aucune", ...ZONES_DOULEUR };
 
 const note = (f: FormData, nom: string) => {
   const v = f.get(nom);
@@ -52,7 +54,7 @@ export function FormulaireRessenti({ aujourdhui, jour, sortie, actuel }: Props) 
           echelle("fatigue", "Fatigue, de 0 à 10")
         )}
         {echelle("douleur", "Douleur, de 0 à 10")}
-        <Champ nom="douleur_zone" libelle="Zone douloureuse" valeur={actuel?.douleur_zone} />
+        <Choix nom="douleur_zone" libelle="Zone douloureuse" valeur={actuel?.douleur_zone} options={ZONES} />
       </Ligne>
       <Case nom="foulee_modifiee" cochee={actuel?.foulee_modifiee} libelle="Cette douleur change ma foulée" />
       {!apres && <Case nom="malade" cochee={actuel?.malade} libelle="Fièvre ou maladie" />}

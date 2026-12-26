@@ -63,10 +63,11 @@ export function App() {
 
   const courses = useRequete("courses:signales", () => lire.courses(base));
   const signales = courses.etat === "pret" ? courses.donnees.reduce((n, c) => n + c.changements.length, 0) : 0;
-  const aller = (r: Rubrique, page?: PageReglages) => {
+  /** `detail` : la page des réglages, ou un jour de la semaine à montrer. */
+  const aller = (r: Rubrique, detail?: string) => {
     setRubrique(r);
-    setPageReglages(page);
-    setSemaine(undefined);
+    setPageReglages(r === "Réglages" ? (detail as PageReglages | undefined) : undefined);
+    setSemaine(r === "Planning" ? detail : undefined);
     setSortie(null);
     setResultats([]);
   };
@@ -170,10 +171,7 @@ export function App() {
             <Recherche
               ouvrir={{
                 sortie: ouvrirSortie,
-                semaine: (j) => {
-                  aller("Planning");
-                  setSemaine(j);
-                },
+                semaine: (j) => aller("Planning", j),
                 courses: () => aller("Courses"),
                 reglages: (p) => aller("Réglages", p),
               }}

@@ -38,11 +38,14 @@ import {
   recalculerAnciennes,
   regler,
   reprendre,
+  resumeALire,
+  resumeLu,
   retablir,
   retirerModele,
   type SortieAImporter,
   saison,
   seancesBloquees,
+  semaineAResumer,
   supprimer,
 } from "../src/index.ts";
 import { baseMemoire } from "./base-memoire.ts";
@@ -479,5 +482,24 @@ describe("séance composée", () => {
     expect([garde?.type, reste.length]).toEqual(["seuil", 0]);
     await retirerModele(b, garde!.id);
     expect(await modeles(b)).toEqual([]);
+  });
+});
+
+describe("résumé du dimanche", () => {
+  const LUNDI = "2030-03-04";
+  const jour = (n: number) => ajouterJours(LUNDI, n);
+  it("se montre le dimanche et le lundi, jusqu'à ce qu'il soit lu", async () => {
+    expect([5, 6, 7, 8].map((n) => semaineAResumer(jour(n)))).toEqual([null, LUNDI, LUNDI, null]);
+    expect(await resumeALire(b, jour(6))).toBeNull();
+    await seance({ jour: jour(1), etat: "manquee" });
+    await seance({ jour: jour(3), etat: "faite" });
+    await seance({ jour: jour(6) });
+    await seance({ jour: jour(8) });
+    const dimanche = (await resumeALire(b, jour(6)))!;
+    expect(dimanche).toMatchObject({ semaine: LUNDI, faites: 1, comptees: 2, attention: null });
+    expect([dimanche.restantes.length, dimanche.suite.length]).toEqual([1, 1]);
+    expect((await resumeALire(b, jour(7)))!.semaine).toBe(LUNDI);
+    await resumeLu(b, LUNDI);
+    expect(await resumeALire(b, jour(7))).toBeNull();
   });
 });

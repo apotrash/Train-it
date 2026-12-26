@@ -85,6 +85,20 @@
     "lu_le": "2026-12-25",
     "solidite": "prudence"
   },
+  "douleur_fenetre_j": {
+    "valeur": 14,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Période où une douleur qui revient est signalée."
+  },
+  "douleur_repetee_j": {
+    "valeur": 3,
+    "source": null,
+    "lu_le": "2026-12-25",
+    "solidite": "prudence",
+    "note": "Jours avec douleur au même endroit avant de conseiller un avis médical."
+  },
   "duree_orange_facteur": {
     "valeur": 0.67,
     "source": null,

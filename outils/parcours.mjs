@@ -471,6 +471,23 @@ try {
   await voir("Voir la fiche");
   etape("recherche sans accents ni majuscules, lexique, ouverture du résultat");
 
+  // Avance l'horloge de l'écran jusqu'à dimanche. La réouverture qui suit la remet à l'heure.
+  await js(
+    `const D=Date, ecart=((7-new D().getDay())%7)*864e5;
+     window.Date=class extends D{constructor(...a){if(a.length)super(...a);else super(D.now()+ecart)} static now(){return D.now()+ecart}};
+     window.dispatchEvent(new Event("focus"))`,
+  );
+  await cliquer("Aujourd'hui");
+  await voir("Ta semaine du");
+  await voir("Rien de particulier à surveiller.");
+  await capture("4-resume");
+  await cliquer("C'est lu");
+  while (await js("return document.body.innerText.includes('Ta semaine du')")) await attendre(50);
+  await cliquer("Moi");
+  await voir("Mollet : 1 jour, jusqu'à 2 sur 10.");
+  await capture("6-prevention");
+  etape("résumé du dimanche lu une fois, douleur suivie par zone");
+
   await fermer();
   await ouvrir();
   await voir("dans 200 jours");
